@@ -6,8 +6,8 @@ appstream-compose: false
 command: kyuto
 
 add-build-extensions:
-  org.freedesktop.Sdk.Extension.dotnet10:
-    directory: lib/sdk/dotnet10
+  org.freedesktop.Sdk.Extension.dotnet11:
+    directory: lib/sdk/dotnet11
     version: '26.08'
 
 finish-args:
@@ -29,7 +29,7 @@ finish-args:
   - --env=QT_QUICK_CONTROLS_STYLE=Basic
   - --env=QtDir=/usr
   - --env=DOTNET_ROOT=/app/lib/dotnet
-  # "Importar sesión del navegador" (solo lectura). Quita lo que no uses:
+  # Browser session import (read-only). Remove what you don't use:
   #   flatpak override --user --nofilesystem=~/.mozilla io.github.Theneillsaaco.Kyuto
   - --filesystem=~/.mozilla:ro
   - --filesystem=~/.config/mozilla:ro
@@ -44,10 +44,10 @@ finish-args:
 build-options:
   build-args:
     - --share=network
-  append-path: /app/lib/sdk/dotnet10/bin:/usr/lib/sdk/dotnet10/bin
-  append-ld-library-path: /app/lib/sdk/dotnet10/lib:/usr/lib/sdk/dotnet10/lib
-  append-pkg-config-path: /app/lib/sdk/dotnet10/lib/pkgconfig:/usr/lib/sdk/dotnet10/lib/pkgconfig  
-  
+  append-path: /app/lib/sdk/dotnet11/bin:/usr/lib/sdk/dotnet11/bin
+  append-ld-library-path: /app/lib/sdk/dotnet11/lib:/usr/lib/sdk/dotnet11/lib
+  append-pkg-config-path: /app/lib/sdk/dotnet11/lib/pkgconfig:/usr/lib/sdk/dotnet11/lib/pkgconfig
+
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -144,14 +144,13 @@ modules:
     build-options:
       build-args:
         - --share=network
-      append-path: /app/lib/sdk/dotnet10/lib
-      append-ld-library-path: /app/lib/sdk/dotnet10/lib
+      append-path: /app/lib/sdk/dotnet11/lib
+      append-ld-library-path: /app/lib/sdk/dotnet11/lib
       env:
-        DOTNET_ROOT: /app/lib/sdk/dotnet10/lib
+        DOTNET_ROOT: /app/lib/sdk/dotnet11/lib
         DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
         DOTNET_NOLOGO: '1'
-        KYUTO_NIX: '1'
         QtDir: /run/build/kyuto/qt-sdk
         CMAKE_PREFIX_PATH: /run/build/kyuto/qt-sdk:/usr
         QT_NO_PRIVATE_MODULE_WARNING: 'ON'
@@ -159,6 +158,8 @@ modules:
       - mkdir -p /run/build/kyuto/qt-sdk/lib
       - ln -s /usr/lib/x86_64-linux-gnu/cmake /run/build/kyuto/qt-sdk/lib/cmake
       - ln -s /usr/include /run/build/kyuto/qt-sdk/include
+      - ln -s /usr/bin /run/build/kyuto/qt-sdk/bin
+      - ln -s /usr/libexec /run/build/kyuto/qt-sdk/libexec
       - ln -s /usr/lib/x86_64-linux-gnu /run/build/kyuto/qt-sdk/lib/x86_64-linux-gnu
 
       - >-
@@ -168,13 +169,13 @@ modules:
         -o /app/lib/kyuto
 
       - |
-        root=/app/lib/sdk/dotnet10/lib
+        root=/app/lib/sdk/dotnet11/lib
         mkdir -p /app/lib/dotnet
         cp -r "$root/host" "$root/shared" "$root/dotnet" /app/lib/dotnet/
         ln -s ../lib/dotnet/dotnet /app/bin/dotnet
-        
+
       - |
-        d=src/Kyuto.App/bin/Release/net10.0/linux-x64
+        d=src/Kyuto.App/bin/Release/net11.0/linux-x64
         for f in kyuto_app Application qt_bridge_metadata.json qtdeploy.txt; do
           if [ -e "$d/$f" ]; then cp -r "$d/$f" /app/lib/kyuto/; fi
         done
