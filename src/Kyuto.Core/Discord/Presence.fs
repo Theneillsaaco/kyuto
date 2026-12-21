@@ -56,11 +56,11 @@ module Presence =
     /// Used when the cover is off or the track has none.
     [<Literal>]
     let FallbackImage = "kyuto"
-    
+
     let private maxText = 128
     let private maxImageUrl = 256
     let private maxButtonLabel = 32
-    
+
     /// Two clock readings of the same playback may differ by this much (position sampling) and still be one card.
     let private tolerance = 2L
     
@@ -73,14 +73,14 @@ module Presence =
         else
             // Never split a surrogate pair (an emoji in a title).
             let stop = if Char.IsHighSurrogate(text[limit - 2]) then limit - 2 else limit - 1
-            text.Substring(0, stop) + "..."
+            text.Substring(0, stop) + "…"
 
     /// A text as Discord takes it: at most 128 characters, and never a single one (it rejects the whole card).
     let fit (text: string) =
         let text = clean text |> cut maxText
-        
+
         if text.Length = 1 then text + "\u3164" else text
-        
+
     let private artistOf (track: Track) =
         match clean track.Artist with
         | "" ->
@@ -88,7 +88,7 @@ module Presence =
             |> Array.filter (String.IsNullOrWhiteSpace >> not)
             |> String.concat ", "
         | artist -> artist
-    
+
     let private usableImage (url: string) =
         let url = clean url
         url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && url.Length <= maxImageUrl
@@ -112,9 +112,9 @@ module Presence =
                     start, start + int64 (Math.Round track.DurationSeconds)
                 else
                     0L, 0L
-            
+
             let linked = options.ShowButton && (clean input.Link).StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            
+
             ValueSome {
                 Details = title
                 State = artist
@@ -125,13 +125,13 @@ module Presence =
                 ButtonLabel = if linked then cut maxButtonLabel (fit input.ButtonLabel) else ""
                 ButtonUrl = if linked then clean input.Link else ""
             }
-    
+
     /// Whether Discord would show the same thing for both. A start or an end that moved a second or two is only the
     /// position being sampled, not a seek, and is not worth another update (Discord limits how often a card changes).
     let similar (a: PresenceActivity) (b: PresenceActivity) =
         let close (x: int64) (y: int64) =
             if x = 0L || y = 0L then x = y else abs (x - y) <= tolerance
-            
+
         a.Details = b.Details
         && a.State = b.State
         && a.LargeImage = b.LargeImage
@@ -140,4 +140,3 @@ module Presence =
         && a.ButtonUrl = b.ButtonUrl
         && close a.StartedAt b.StartedAt
         && close a.EndsAt b.EndsAt
-    
