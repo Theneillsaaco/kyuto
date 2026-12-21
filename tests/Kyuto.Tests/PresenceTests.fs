@@ -100,12 +100,12 @@ let ``texts follow what Discord accepts`` () =
 
     let long = Presence.fit (String.replicate 200 "x")
     Assert.Equal(128, long.Length)
-    Assert.EndsWith("…", long)
+    Assert.EndsWith("\u2026", long)
 
 [<Fact>]
 let ``a long text is never cut inside an emoji`` () =
     // 127 letters, then an emoji (two UTF-16 units) that would straddle the limit.
-    let text = String.replicate 126 "x" + "😀" + "tail"
+    let text = String.replicate 126 "x" + "\U0001F600" + "tail"
     let cut = Presence.fit text
     Assert.True(cut.Length <= 128)
     Assert.False(System.Char.IsHighSurrogate(cut[cut.Length - 2]))

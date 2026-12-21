@@ -42,16 +42,9 @@ type PresenceActivity = {
 }
 
 module Presence =
-    let defaults: PresenceOptions = {
-        ShowTitle = true
-        ShowArtist = true
-        ShowAlbum = true
-        ShowCover = true
-        ShowProgress = true
-        ShowButton = true
-        KeepWhenPaused = false
-    }
-    
+    let defaults: PresenceOptions =
+        { ShowTitle = true; ShowArtist = true; ShowAlbum = true; ShowCover = true; ShowProgress = true; ShowButton = true; KeepWhenPaused = false }
+
     /// The key of the app's own picture, uploaded under Rich Presence > Art Assets in the Discord developer portal.
     /// Used when the cover is off or the track has none.
     [<Literal>]
@@ -63,17 +56,16 @@ module Presence =
 
     /// Two clock readings of the same playback may differ by this much (position sampling) and still be one card.
     let private tolerance = 2L
-    
-    let private clean (text: string) =
-        (Option.ofObj text |> Option.defaultValue "").Trim()
-        
+
+    let private clean (text: string) = (Option.ofObj text |> Option.defaultValue "").Trim()
+
     let private cut (limit: int) (text: string) =
         if text.Length <= limit then
             text
         else
             // Never split a surrogate pair (an emoji in a title).
             let stop = if Char.IsHighSurrogate(text[limit - 2]) then limit - 2 else limit - 1
-            text.Substring(0, stop) + "…"
+            text.Substring(0, stop) + "\u2026"
 
     /// A text as Discord takes it: at most 128 characters, and never a single one (it rejects the whole card).
     let fit (text: string) =
