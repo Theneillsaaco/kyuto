@@ -21,6 +21,7 @@ public class LibraryViewModel : ViewModelBase
     private IReadOnlyList<PlaylistInfo> _playlists = [];
     private IReadOnlyList<Track> _listTracks = [];
     private HashSet<string> _likedIds = [];
+    private readonly Dictionary<string, bool> _pendingLikes = []; // likes sent and not answered yet: a reload must not undo them
     private bool _libraryLoaded;
     private IReadOnlyList<Track> _shown = []; // what the list shows now (filtered and sorted); row indexes refer to it
     private string _filter = "", _sort = "default";
@@ -172,14 +173,29 @@ public class LibraryViewModel : ViewModelBase
             return;
 
         var like = !_likedIds.Contains(id);
+        var before = !like;
         SetLiked(id, like);
+        _pendingLikes[id] = like;
 
         Run(Task.Run(() => account.RateAsync(id, like)),
-            _ => { },
+            _ =>
+            {
+                // A newer tap on the same song owns the entry now; only the last answer clears it.
+                if (_pendingLikes.TryGetValue(id, out var wanted) && wanted == like)
+                    _pendingLikes.Remove(id);
+            },
             e =>
             {
-                SetLiked(id, !like); // it did not go through: put the heart back
-                AppServices.Status.Text = Tr.F("like.failed", e.Message);
+                Log.Warn("library", "like " + id, e);
+                if (_pendingLikes.TryGetValue(id, out var wanted) && wanted == like)
+                {
+                    _pendingLikes.Remove(id);
+                    SetLiked(id, before); // it did not go through: put the heart back
+                }
+
+                var text = e is AuthExpiredException ? Tr.T("auth.reimport") : Tr.F("like.failed", e.Message);
+                AppServices.Status.Text = text;
+                SayOnce(text);
             });
     }
 
@@ -334,6 +350,9 @@ public class LibraryViewModel : ViewModelBase
     private void ReplaceLiked(IReadOnlyList<Track> tracks)
     {
         _likedIds = [.. tracks.Select(t => t.Id)];
+        foreach (var (id, liked) in _pendingLikes) // the list may predate a like that is still on its way
+            if (liked) _likedIds.Add(id); else _likedIds.Remove(id);
+
         PublishLiked();
         UpdateLikeState();
     }
@@ -401,6 +420,7 @@ public class LibraryViewModel : ViewModelBase
             _libraryLoaded = false;
             _playlists = [];
             _likedIds = [];
+            _pendingLikes.Clear();
             PublishLiked();
             Library.Replace([]);
             CloseList();

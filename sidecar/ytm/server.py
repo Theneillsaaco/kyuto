@@ -125,14 +125,29 @@ def account_name(client):
         raise AuthError("auth_expired", "Google no reconoce la sesión") from exc
 
 
-def signed_in(call):
-    """Runs call(client) with the signed-in client and turns a 401/403 into auth_expired."""
+def _dropped(exc):
+    """True when the connection itself died (YouTube closes idle keep-alive connections), not the request."""
+    import requests
+    return isinstance(exc, (requests.exceptions.ConnectionError, requests.exceptions.ChunkedEncodingError))
+
+
+def signed_in(call, retry=True):
+    """Runs call(client) with the signed-in client and turns a 401/403 into auth_expired.
+    The client keeps one HTTP session, and a like or a playlist edit often comes minutes after the last call, when
+    YouTube has already closed the connection ("Connection aborted / reset by peer"). The call is repeated once on a
+    fresh connection. Pass retry=False for calls that must not run twice."""
     client = _auth
     if client is None:
         raise AuthError("auth_required", "No hay sesión de YouTube Music")
     from ytmusicapi.exceptions import YTMusicServerError
     try:
-        return call(client)
+        try:
+            return call(client)
+        except Exception as exc:
+            if not (retry and _dropped(exc)):
+                raise
+            client._session.close()  # drops the dead pooled connection; requests reopens it on the next call
+            return call(client)
     except YTMusicServerError as exc:
         if _rejected(exc):
             raise AuthError("auth_expired", "La sesión de YouTube Music caducó") from exc
@@ -289,7 +304,7 @@ def song(params):
 
 YT_CLIENTS = [c.strip() for c in os.environ.get("KYUTO_YT_CLIENTS", "visionos").split(",") if c.strip()]
 ANON_CLIENTS = ["visionos", "android"]  # anonymous fallback when the signed-in clients return no formats
-    
+
 
 def _expires_at(url):
     """googlevideo URLs carry their end of life as expire=<unix seconds> (or /expire/<n>/)."""
@@ -584,7 +599,7 @@ def main():
         line = line.strip()
         if line:
             pool.submit(handle, line)
-            
+
     # stdin closed: the app is gone. Do not wait for resolves in flight.
     pool.shutdown(wait=False, cancel_futures=True)
     os._exit(0)

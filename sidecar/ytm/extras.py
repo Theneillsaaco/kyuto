@@ -106,7 +106,7 @@ def build(server):
             pools[fmt].put(ydl)
 
     server._lease = lease
-    
+
     def collect():
         with lock:
             count[0] += 1
@@ -214,7 +214,7 @@ def build(server):
             raise ValueError("Falta el nombre de la lista")
         video = str(params.get("videoId") or "")
         ids = [_check(video, VIDEO_ID, "YouTube video ID")] if video else None
-        made_id = server.signed_in(lambda c: c.create_playlist(title[:150], "", video_ids=ids))
+        made_id = server.signed_in(lambda c: c.create_playlist(title[:150], "", video_ids=ids), retry=False)
         if not isinstance(made_id, str):  # an error comes back as the whole reply
             raise ValueError("YouTube Music no creó la lista")
         return {"id": made_id}
