@@ -1,18 +1,18 @@
 [
   {
     "pname": "FSharp.Core",
-    "version": "11.0.101",
-    "hash": "sha256-bBQ8ak4ATjILoU68RhtWjGDa6w/No+uNjlz6FCdrmqE="
+    "version": "11.0.102",
+    "hash": "sha256-wIIjqdMr61KC6kNnaqhHX+XdRbkb1WN8Qbn58AVrbj8="
   },
   {
     "pname": "Microsoft.Data.Sqlite",
-    "version": "11.0.0",
-    "hash": "sha256-sjuN1KPNEwuF5PKBH0cWzGkA4+zAgQXRG0JGJrUcF18="
+    "version": "11.0.1",
+    "hash": "sha256-cGGubpO1+JzslXAkm0P54YvKXXZ7U9A/0wEQxiULvq0="
   },
   {
     "pname": "Microsoft.Data.Sqlite.Core",
-    "version": "11.0.0",
-    "hash": "sha256-TOckD8u12+rCwnhKo5vx3uM0+J1oTsXTfeeu81RLPb4="
+    "version": "11.0.1",
+    "hash": "sha256-S/73Um6d+9btynp2LhHehQEnrr/uO6OUZWlIhTKHZ8I="
   },
   {
     "pname": "QtGroup.Qt.Bridge.CSharp.linux-x64",
