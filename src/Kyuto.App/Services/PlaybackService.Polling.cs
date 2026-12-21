@@ -13,6 +13,7 @@ internal sealed partial class PlaybackService
         PollCore();
         UpdateWaiting();
         PublishMpris();
+        PublishPresence();
         Changed?.Invoke();
     }
 

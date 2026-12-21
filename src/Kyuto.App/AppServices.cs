@@ -80,6 +80,10 @@ internal static class AppServices
             Video = new VideoService(Provider, Settings.Get, Settings.Set);
             Prefs = new PlaybackPrefs(Settings);
 
+            DiscordSettings = new DiscordPrefs(Settings);
+            RichPresence = new DiscordPresenceService();
+            RichPresence.Configure(DiscordSettings.Enabled, DiscordSettings.ClientId);
+
             // If the cache folder cannot be made (permissions, read-only disk) the app goes on without it.
             try { Cache = new AudioCache(AppPaths.CacheDir("audio"), Prefs.CacheLimit); }
             catch (Exception ex) { Log.Warn("app", "audio cache unavailable", ex); }
@@ -89,7 +93,7 @@ internal static class AppServices
             Prefetcher = new PrefetchService(Provider);
             Stats = new StatsService(Provider);
             Notifier = OperatingSystem.IsLinux() ? new DesktopNotifier() : null;
-            Playback = new PlaybackService(Engine, Db, Scrobble, Prefetcher, Status, Prefs, AutoplayFeed, LoudnessLookup, Account, Cache, Notifier);
+            Playback = new PlaybackService(Engine, Db, Scrobble, Prefetcher, Status, Prefs, AutoplayFeed, LoudnessLookup, Account, Cache, Notifier, RichPresence, DiscordSettings);
             Playback.Restore();
             Playback.ApplyStartupSound();
             Playback.StartMpris();
@@ -124,6 +128,7 @@ internal static class AppServices
     
         Step("playback", () => Playback.Shutdown());
         Step("scrobble", () => Scrobble?.Dispose());
+        Step("discord", () => RichPresence?.Dispose()); // closing the connection takes the card off Discord
         Step("provider", () => Provider?.Dispose()); // kills the Python sidecar
         Step("theme", () => Theme.Dispose()); // kills the busctl/gdbus monitor
         Step("notifier", () => Notifier?.Dispose());
@@ -160,6 +165,9 @@ internal static class AppServices
     public static AutoplayService AutoplayFeed { get; private set; } = null!;
     public static LoudnessService LoudnessLookup { get; private set; } = null!;
     public static DesktopNotifier? Notifier { get; private set; }
+    public static DiscordPrefs DiscordSettings { get; private set; } = null!;
+    /// <summary>The Discord Rich Presence connection. Safe from any thread.</summary>
+    public static DiscordPresenceService RichPresence { get; private set; } = null!;
     /// <summary>The songs saved on the disk. Null when the folder could not be made.</summary>
     public static AudioCache? Cache { get; private set; }
     public static PlaybackService Playback { get; private set; } = null!;

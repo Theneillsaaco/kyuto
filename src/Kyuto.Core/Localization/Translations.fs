@@ -285,6 +285,27 @@ module Translations =
         "lastfm.apiKey", "Clave de API", "API key"
         "lastfm.secret", "Secreto compartido", "Shared secret"
 
+        // discord
+        "discord.enable", "Mostrar lo que escucho en Discord", "Show what I'm listening to on Discord"
+        "discord.note", "Aparece en tu perfil como «Escuchando Kyuto». Necesita Discord abierto en este equipo. Con todo lo de abajo desactivado solo se ve el nombre de la app.", "It shows on your profile as Listening to Kyuto. Needs Discord open on this computer. With everything below off, only the app's name shows."
+        "discord.show", "Qué mostrar", "What to show"
+        "discord.show.title", "Título de la canción", "Song title"
+        "discord.show.artist", "Artista", "Artist"
+        "discord.show.album", "Álbum, al pasar el mouse sobre la portada", "Album, when hovering the cover"
+        "discord.show.cover", "Portada", "Cover art"
+        "discord.show.progress", "Barra de progreso", "Progress bar"
+        "discord.show.button", "Botón para escucharla en YouTube Music", "Button to listen on YouTube Music"
+        "discord.show.paused", "Seguir mostrando en pausa", "Keep showing while paused"
+        "discord.showNote", "El botón lo ven los demás, no tú. Los enlaces y archivos locales nunca muestran su dirección.", "Others see the button, not you. Links and local files never show their address."
+        "discord.button", "Escuchar en YouTube Music", "Listen on YouTube Music"
+        "discord.status.off", "Desactivado", "Off"
+        "discord.status.noClientId", "Falta el Application ID de Discord.", "The Discord Application ID is missing."
+        "discord.status.invalidId", "Discord no aceptó el Application ID.", "Discord did not accept the Application ID."
+        "discord.status.waiting", "Esperando a Discord… ábrelo en este equipo.", "Waiting for Discord… open it on this computer."
+        "discord.status.connected", "Conectado como {0}", "Connected as {0}"
+        "discord.idHelp", "Crea una aplicación llamada Kyuto en discord.com/developers/applications y pega aquí su Application ID. Su nombre es lo que ven los demás. En Rich Presence > Art Assets sube una imagen llamada kyuto para el icono por defecto.", "Create an app named Kyuto at discord.com/developers/applications and paste its Application ID here. Its name is what others see. Under Rich Presence > Art Assets, upload an image named kyuto for the default icon."
+        "discord.idPlaceholder", "Application ID", "Application ID"
+
         // appearance
         "appearance.title", "Apariencia", "Appearance"
         "appearance.color", "Color", "Color"

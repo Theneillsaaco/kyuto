@@ -25,6 +25,7 @@ Rectangle {
     readonly property bool accountIn: vm.accountState === "signedIn"
     readonly property bool accountOut: vm.accountState === "signedOut" || vm.accountState === "expired"
     readonly property bool narrow: width < 820
+    readonly property bool discordNeedsId: vm.discordStatus === "noClientId" || vm.discordStatus === "invalidId"
 
     readonly property var sections: [
         { key: "general", glyph: "settings", label: "settings.section.general" },
@@ -41,6 +42,12 @@ Rectangle {
         forceActiveFocus()
     }
     function close() { opened = false }
+    function discordStatusText() {
+        const status = vm.discordStatus
+        return status === "connected"
+            ? tr("discord.status.connected").replace("{0}", vm.discordUser)
+            : tr("discord.status." + status)
+    }
 
     color: theme.surface
     opacity: opened ? 1 : 0
@@ -556,6 +563,99 @@ Rectangle {
                                 text: root.tr("action.disconnect")
                                 onClicked: root.vm.disconnectScrobbler()
                             }
+                        }
+                    }
+
+                    Card {
+                        Heading { text: "Discord" }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.discordStatusText()
+                            color: root.theme.inkSurfaceVariant
+                            font.pixelSize: 14
+                            wrapMode: Text.Wrap
+                        }
+
+                        MSwitch {
+                            id: discordSwitch
+                            Layout.fillWidth: true
+                            text: root.tr("discord.enable")
+                            onToggled: root.vm.chooseDiscordEnabled(checked)
+                            Binding { target: discordSwitch; property: "checked"; value: root.vm.discordEnabled }
+                        }
+                        Note { text: root.tr("discord.note") }
+
+                        DiscordId {
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled && root.discordNeedsId
+                            vm: root.vm
+                            theme: root.theme
+                        }
+
+                        Heading {
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show")
+                        }
+                        MSwitch {
+                            id: discordTitle
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.title")
+                            onToggled: root.vm.chooseDiscordOption("title", checked)
+                            Binding { target: discordTitle; property: "checked"; value: root.vm.discordTitle }
+                        }
+                        MSwitch {
+                            id: discordArtist
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.artist")
+                            onToggled: root.vm.chooseDiscordOption("artist", checked)
+                            Binding { target: discordArtist; property: "checked"; value: root.vm.discordArtist }
+                        }
+                        MSwitch {
+                            id: discordAlbum
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.album")
+                            onToggled: root.vm.chooseDiscordOption("album", checked)
+                            Binding { target: discordAlbum; property: "checked"; value: root.vm.discordAlbum }
+                        }
+                        MSwitch {
+                            id: discordCover
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.cover")
+                            onToggled: root.vm.chooseDiscordOption("cover", checked)
+                            Binding { target: discordCover; property: "checked"; value: root.vm.discordCover }
+                        }
+                        MSwitch {
+                            id: discordProgress
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.progress")
+                            onToggled: root.vm.chooseDiscordOption("progress", checked)
+                            Binding { target: discordProgress; property: "checked"; value: root.vm.discordProgress }
+                        }
+                        MSwitch {
+                            id: discordButton
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.button")
+                            onToggled: root.vm.chooseDiscordOption("button", checked)
+                            Binding { target: discordButton; property: "checked"; value: root.vm.discordButton }
+                        }
+                        MSwitch {
+                            id: discordPaused
+                            Layout.fillWidth: true
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.show.paused")
+                            onToggled: root.vm.chooseDiscordOption("paused", checked)
+                            Binding { target: discordPaused; property: "checked"; value: root.vm.discordPaused }
+                        }
+                        Note {
+                            visible: root.vm.discordEnabled
+                            text: root.tr("discord.showNote")
                         }
                     }
                 }

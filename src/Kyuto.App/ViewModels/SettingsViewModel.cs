@@ -23,6 +23,7 @@ public class SettingsViewModel : ViewModelBase
         SyncCache();
         SyncScrobbler();
         SyncAccount();
+        SyncDiscord();
     }
 
     /// <summary>What happens to the saved session at start: "continue", "fromStart" (default) or "none".</summary>
@@ -59,6 +60,19 @@ public class SettingsViewModel : ViewModelBase
     public string AccountStatus { get; private set => Set(ref field, value); } = "";
     public bool AccountBusy { get; private set => Set(ref field, value); }
 
+    // Discord Rich Presence. Status is one of: off, noClientId, invalidId, waiting, connected.
+    public bool DiscordEnabled { get; private set => Set(ref field, value); }
+    public string DiscordStatus { get; private set => Set(ref field, value); } = "off";
+    /// <summary>The Discord user the card belongs to, while connected.</summary>
+    public string DiscordUser { get; private set => Set(ref field, value); } = "";
+    public bool DiscordTitle { get; private set => Set(ref field, value); }
+    public bool DiscordArtist { get; private set => Set(ref field, value); }
+    public bool DiscordAlbum { get; private set => Set(ref field, value); }
+    public bool DiscordCover { get; private set => Set(ref field, value); }
+    public bool DiscordProgress { get; private set => Set(ref field, value); }
+    public bool DiscordButton { get; private set => Set(ref field, value); }
+    public bool DiscordPaused { get; private set => Set(ref field, value); }
+
     /// <summary>True while a sign-in or a connection check is running, so the UI timer keeps polling.</summary>
     public bool Busy { get; private set => Set(ref field, value); }
 
@@ -75,6 +89,7 @@ public class SettingsViewModel : ViewModelBase
         SyncScrobbler();
         SyncAccount();
         SyncCache();
+        SyncDiscord();
     }
 
     public void ChooseStartup(string mode)
@@ -111,6 +126,26 @@ public class SettingsViewModel : ViewModelBase
     {
         AppServices.Prefs.SaveNotify(on);
         Notifications = on;
+    }
+
+    public void ChooseDiscordEnabled(bool on)
+    {
+        AppServices.DiscordSettings.SaveEnabled(on);
+        ApplyDiscord();
+    }
+
+    /// <summary>One part of the card: title, artist, album, cover, progress, button or paused.</summary>
+    public void ChooseDiscordOption(string name, bool on)
+    {
+        AppServices.DiscordSettings.SaveOption(name, on);
+        ApplyDiscord();
+    }
+
+    /// <summary>Keeps the Application ID pasted in settings and connects with it.</summary>
+    public void SaveDiscordClientId(string id)
+    {
+        if (AppServices.DiscordSettings.SaveClientId(id))
+            ApplyDiscord();
     }
 
     /// <summary>How many songs to keep on the disk (0 turns the cache off and empties it).</summary>
@@ -176,6 +211,40 @@ public class SettingsViewModel : ViewModelBase
         ? (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GB"
         : (bytes / (double)(1L << 20)).ToString("0", CultureInfo.InvariantCulture) + " MB";
     
+    /// <summary>Tells the service and the player about the settings that just changed.</summary>
+    private void ApplyDiscord()
+    {
+        var prefs = AppServices.DiscordSettings;
+        AppServices.RichPresence.Configure(prefs.Enabled, prefs.ClientId);
+        AppServices.Playback.RefreshPresence();
+        SyncDiscord();
+    }
+
+    private void SyncDiscord()
+    {
+        var prefs = AppServices.DiscordSettings;
+        var options = prefs.Options;
+        DiscordEnabled = prefs.Enabled;
+        DiscordTitle = options.ShowTitle;
+        DiscordArtist = options.ShowArtist;
+        DiscordAlbum = options.ShowAlbum;
+        DiscordCover = options.ShowCover;
+        DiscordProgress = options.ShowProgress;
+        DiscordButton = options.ShowButton;
+        DiscordPaused = options.KeepWhenPaused;
+
+        var service = AppServices.RichPresence;
+        DiscordStatus = service.State switch
+        {
+            DiscordState.NoClientId => "noClientId",
+            DiscordState.InvalidId => "invalidId",
+            DiscordState.Waiting => "waiting",
+            DiscordState.Connected => "connected",
+            _ => "off"
+        };
+        DiscordUser = service.State == DiscordState.Connected ? service.User : "";
+    }
+
     private void SyncScrobbler()
     {
         if (AppServices.Scrobble is not { } scrobble) return;

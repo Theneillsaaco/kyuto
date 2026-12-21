@@ -25,6 +25,10 @@ finish-args:
   - --filesystem=~/.config/dconf:ro
   - --talk-name=ca.desktop.dconf
   - --env=DCONF_USER_CONFIG_DIR=.config/dconf
+  # Discord Rich Presence: the socket of Discord (native, Flatpak or Snap) on the host
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  - --filesystem=xdg-run/snap.discord:create
   - --env=KYUTO_SIDECAR_DIR=/app/share/kyuto/sidecar
   - --env=QT_QUICK_CONTROLS_STYLE=Basic
   - --env=QtDir=/usr

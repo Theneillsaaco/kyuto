@@ -20,7 +20,7 @@ namespace Kyuto.App.Services;
 /// start): its stream is asked from the warm sidecar and mpv loads it when it lands (<see cref="_awaitingId"/>).
 /// PlaybackService is partial so each feature lives in its own file and shares the state declared here:
 /// Polling (what mpv did), Prefetch (streams and the queued entry), Autoplay, Listening (history and scrobbles),
-/// Session (save and restore), Mpris and Sound.
+/// Session (save and restore), Mpris, Discord and Sound.
 /// </summary>
 internal sealed partial class PlaybackService
 {
@@ -440,9 +440,9 @@ internal sealed partial class PlaybackService
 
     public PlaybackService(IAudioEngine engine, PlayerDatabase? db, ScrobbleService? scrobble, PrefetchService prefetch, StatusLine status,
         PlaybackPrefs prefs, AutoplayService autoplay, LoudnessService loudness, AccountService? account,
-        AudioCache? cache, DesktopNotifier? notifier) =>
-        (_engine, _db, _scrobble, _prefetch, _status, _prefs, _autoplay, _loudness, _account, _cache, _notifier) =
-        (engine, db, scrobble, prefetch, status, prefs, autoplay, loudness, account, cache, notifier);
+        AudioCache? cache, DesktopNotifier? notifier, DiscordPresenceService? discord, DiscordPrefs discordPrefs) =>
+        (_engine, _db, _scrobble, _prefetch, _status, _prefs, _autoplay, _loudness, _account, _cache, _notifier, _discord, _discordPrefs) =
+        (engine, db, scrobble, prefetch, status, prefs, autoplay, loudness, account, cache, notifier, discord, discordPrefs);
 
     public event Action? Changed;
 
