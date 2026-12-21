@@ -19,7 +19,13 @@ public sealed class DesktopNotifier : IDisposable
                 _connection = connection;
             }
 
-            Dictionary<string, VariantValue> hints = [];
+            // Same key every time: servers that honour it (dunst, mako, swaync, ...) swap the content of the visible
+            // notification in place, even when they do not match replaces_id.
+            Dictionary<string, VariantValue> hints = new()
+            {
+                ["x-canonical-private-synchronous"] = SyncKey,
+                ["synchronous"] = SyncKey
+            };
             if (imagePath.Length > 0)
                 hints["image-path"] = imagePath;
             
@@ -68,6 +74,7 @@ public sealed class DesktopNotifier : IDisposable
 
     private const string Service = "org.freedesktop.Notifications";
     private const string Path = "/org/freedesktop/Notifications";
+    private const string SyncKey = "kyuto-now-playing";
     
     private readonly SemaphoreSlim _gate = new(1,1);
     private DBusConnection? _connection;

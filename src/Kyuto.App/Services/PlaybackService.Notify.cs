@@ -10,6 +10,7 @@ internal sealed partial class PlaybackService
 {
     private static readonly HttpClient ArtHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
     private const int ArtKept = 20;
+    private int _announceSeq;
     
     private void Announce(Track t)
     {
@@ -20,7 +21,16 @@ internal sealed partial class PlaybackService
         var art = t.ArtUrl;
         var notifier = _notifier;
         
-        _ = Task.Run(async () => await notifier.NotifyAsync(t.Title, body, await FetchArtAsync(art)));
+        var seq = Interlocked.Increment(ref _announceSeq);
+        
+        _ = Task.Run(async () =>
+        {
+            var image = await FetchArtAsync(art);
+            
+            // A newer track was announced while the cover downloaded: skip this one so it cannot overwrite the newer text.
+            if (seq == Volatile.Read(ref _announceSeq))
+                await notifier.NotifyAsync(t.Title, body, image);
+        });
     }
 
     /// <summary>The cover as a file in the cache, "" when there is none or it could not be downloaded.</summary>
