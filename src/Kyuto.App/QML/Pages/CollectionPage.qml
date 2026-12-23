@@ -195,30 +195,52 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: 56
+        anchors.margins: 8
+        anchors.rightMargin: 16 // clear of the scroll bar
+        height: 64
+        radius: 24
         z: 5
         visible: root.shown > 0.01
         opacity: root.shown
-        color: Qt.alpha(root.base, 0.96)
+        color: root.theme ? root.theme.surfaceContainerHigh : "#ECE6F0"
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 1
-            color: root.theme ? root.theme.outlineVariant : "#CAC4CF"
-            opacity: 0.6
+        // Hides the rows that would peek over the card, in the margin and at its round corners.
+        Rectangle { x: -8; y: -8; z: -1; width: parent.width + 8; height: parent.height / 2 + 8; color: root.base }
+
+        // Takes every click and hover, so the rows underneath get none. A click goes back to the top.
+        MouseArea {
+            id: toTop
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            cursorShape: Qt.PointingHandCursor
+            onClicked: (mouse) => {
+                if (mouse.button !== Qt.LeftButton)
+                    return
+                list.cancelFlick()
+                scrollUp.from = list.contentY
+                scrollUp.to = list.originY
+                scrollUp.start()
+            }
+        }
+        NumberAnimation { id: scrollUp; target: list; property: "contentY"; duration: 350; easing.type: Easing.OutCubic }
+
+        Rectangle { // state layer
+            anchors.fill: parent
+            radius: parent.radius
+            color: root.theme ? root.theme.inkSurface : "#1D1B20"
+            opacity: toTop.pressed ? 0.10 : toTop.containsMouse ? 0.06 : 0
         }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 16
+            anchors.leftMargin: 12
             anchors.rightMargin: 12
             spacing: 12
 
             Cover {
-                Layout.preferredWidth: 36
-                Layout.preferredHeight: 36
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
                 radius: 12
                 source: root.nav.collectionArt
                 opacity: root.artIn

@@ -214,6 +214,10 @@ module Translations =
         "artist.albums", "Álbumes", "Albums"
         "artist.singles", "Sencillos y EP", "Singles & EPs"
         "artist.related", "Artistas similares", "Similar artists"
+        "artist.videos", "Videos musicales", "Music videos"
+        "artist.seeAll", "Ver todo", "Show all"
+        "artist.plays", "{0} reproducciones", "{0} plays"
+        "artist.monthly", "Público mensual: {0}", "Monthly audience: {0}"
 
         // video
         "video.needsQt", "El video necesita QtMultimedia, que esta instalación de Qt no tiene.", "Video needs QtMultimedia, which this Qt installation does not have."

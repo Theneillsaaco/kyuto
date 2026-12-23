@@ -38,6 +38,8 @@ public class PlaybackViewModel : ViewModelBase
     /// <summary>"1.2M views · 45K likes" for the current track, "" while unknown.</summary>
     public string StatsText { get; private set => Set(ref field, value); } = "";
     /// <summary>The numbers are being looked up, so the UI timer keeps polling.</summary>
+    /// <summary>Only the views, short ("1.2M views"), for the line under the title.</summary>
+    public string ViewsText { get; private set => Set(ref field, value); } = "";
     public bool StatsPending { get; private set => Set(ref field, value); }
     public string RepeatMode { get; private set => Set(ref field, value); } = "off";
     public bool Shuffle { get; private set => Set(ref field, value); }
@@ -147,6 +149,7 @@ public class PlaybackViewModel : ViewModelBase
             _statsShown = current;
             _statsId = p.CurrentId;
             StatsText = FormatStats(current);
+            ViewsText = current is { Views: > 0 } ? Tr.F("stats.views", Compact(current.Views)) : "";
         }
 
         StatsPending = stats.Pending(p.CurrentId);

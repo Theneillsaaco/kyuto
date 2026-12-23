@@ -32,6 +32,8 @@ public class NavigationViewModel : ViewModelBase
     private Shelf[] _homeShelves = [];
     private IReadOnlyList<Track> _collection = [];
     private IReadOnlyList<Track> _artistSongs = [];
+    private IReadOnlyList<Track> _artistVideos = [];
+    private ArtistPage? _artist;
     private string _collectionArtistId = "";
     private string _artistChannelId = "";
 
@@ -72,6 +74,15 @@ public class NavigationViewModel : ViewModelBase
     public string ArtistDescription { get; private set => Set(ref field, value); } = "";
     public string ArtistArt { get; private set => Set(ref field, value); } = "";
     public TrackListModel ArtistSongs { get; } = new();
+    public string ArtistMonthly { get; private set => Set(ref field, value); } = "";
+    public EntityListModel ArtistVideos { get; } = new();
+    public bool MoreArtistSongs { get; private set => Set(ref field, value); }
+    public bool MoreArtistVideos { get; private set => Set(ref field, value); }
+    public bool MoreArtistAlbums { get; private set => Set(ref field, value); }
+    public bool MoreArtistSingles { get; private set => Set(ref field, value); }
+    /// <summary>The full list was asked for: that shelf shows as a grid.</summary>
+    public bool AllArtistAlbums { get; private set => Set(ref field, value); }
+    public bool AllArtistSingles { get; private set => Set(ref field, value); }
     public EntityListModel ArtistAlbums { get; } = new();
     public EntityListModel ArtistSingles { get; } = new();
     public EntityListModel ArtistRelated { get; } = new();
@@ -218,6 +229,54 @@ public class NavigationViewModel : ViewModelBase
 
     public void PlayNextArtistSong(int index) => AppServices.Playback.PlayNextFrom(_artistSongs, index);
 
+    public void PlayArtistVideo(int index) => AppServices.Playback.PlayFrom(_artistVideos, index);
+
+    public void AddArtistVideo(int index) => AppServices.Playback.AddFrom(_artistVideos, index);
+
+    public void PlayNextArtistVideo(int index) => AppServices.Playback.PlayNextFrom(_artistVideos, index);
+
+    // ---- "show all" on the artist page ----
+
+    public void OpenArtistSongs() => OpenEntity("playlist", _artist?.SongsId ?? "");
+
+    public void OpenArtistVideos() => OpenEntity("playlist", _artist?.VideosId ?? "");
+
+    public void ShowAllArtistAlbums() => LoadReleases(_artist?.MoreAlbums, singles: false);
+
+    public void ShowAllArtistSingles() => LoadReleases(_artist?.MoreSingles, singles: true);
+
+    private void LoadReleases(ReleasesLink? link, bool singles)
+    {
+        if (link is null || AppServices.Provider is not { } provider)
+            return;
+
+        var entry = _stack[^1];
+
+        _work.Run(Task.Run(() => provider.ArtistReleases(link)),
+            releases =>
+            {
+                if (_stack[^1] != entry || releases.Length == 0)
+                    return;
+
+                var rows = releases.Select(Rows.FromEntity);
+                if (singles)
+                {
+                    ArtistSingles.Replace(rows);
+                    AllArtistSingles = true;
+                    MoreArtistSingles = false;
+                }
+                else
+                {
+                    ArtistAlbums.Replace(rows);
+                    AllArtistAlbums = true;
+                    MoreArtistAlbums = false;
+                }
+            },
+            error => Message = Tr.F("status.error", error.Message));
+
+        Working = true;
+    }
+
     /// <summary>The song and its radio become the queue.</summary>
     public void StartRadio(string videoId)
     {
@@ -283,7 +342,8 @@ public class NavigationViewModel : ViewModelBase
         if (entry.Page is "album" or "collection")
             ApplyCollection(new TrackCollection("", "", "", "", "", []));
         else if (entry.Page == "artist")
-            ApplyArtist(new ArtistPage("", "", "", "", "", [], [], [], [], "", false));
+            ApplyArtist(new ArtistPage("", "", "", "", "", [], [], [], [], "", false,
+                [], "", new Dictionary<string, string>(), "", null, null));
 
         Status = Tr.T("status.loading");
 
@@ -381,7 +441,24 @@ public class NavigationViewModel : ViewModelBase
         ArtistName = artist.Name;
         ArtistDescription = artist.Description;
         ArtistArt = artist.ArtUrl;
-        ArtistSongs.Replace(artist.Songs.Take(8).Select(Rows.FromTrack));
+        _artist = artist;
+        _artistVideos = artist.Videos;
+        ArtistMonthly = artist.MonthlyAudience.Length > 0 ? Tr.F("artist.monthly", artist.MonthlyAudience) : "";
+        ArtistSongs.Replace(artist.Songs.Take(8).Select(t =>
+        {
+            var row = Rows.FromTrack(t);
+            if (artist.Plays.TryGetValue(t.Id, out var plays))
+                row.Artist += " · " + Tr.F("artist.plays", plays);
+            return row;
+        }));
+        ArtistVideos.Replace(artist.Videos.Select(t => Rows.FromVideo(t,
+            artist.Plays.TryGetValue(t.Id, out var views) ? Tr.F("stats.views", views) : "")));
+        MoreArtistSongs = artist.SongsId.Length > 0;
+        MoreArtistVideos = artist.VideosId.Length > 0;
+        MoreArtistAlbums = artist.MoreAlbums is not null;
+        MoreArtistSingles = artist.MoreSingles is not null;
+        AllArtistAlbums = false;
+        AllArtistSingles = false;
         ArtistAlbums.Replace(artist.Albums.Select(Rows.FromEntity));
         ArtistSingles.Replace(artist.Singles.Select(Rows.FromEntity));
         ArtistRelated.Replace(artist.Related.Select(Rows.FromEntity));

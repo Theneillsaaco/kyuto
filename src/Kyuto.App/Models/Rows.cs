@@ -62,5 +62,15 @@ internal static class Rows
         };
     }
 
+    /// <summary>A music video card of the artist page: the views under the title.</summary>
+    public static EntityRow FromVideo(Track t, string views) => new()
+    {
+        Kind = "track",
+        EntityId = t.Id,
+        Title = t.Title,
+        Subtitle = views.Length > 0 ? views : t.Artist,
+        ArtUrl = t.ArtUrl
+    };
+
     public static EntityRow Header(string title) => new() { Kind = "header", Title = title };
 }

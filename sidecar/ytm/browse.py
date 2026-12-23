@@ -22,6 +22,56 @@ FILTERS = {"songs", "videos", "albums", "artists", "playlists"}
 SHELF_LIMIT = 14
 
 
+PLAYS = re.compile(r"^\s*([\d.,]+\s?[KMB]?)\s+(?:plays|views)\s*$")
+AUDIENCE = re.compile(r"^\s*([\d.,]+\s?[KMB]?)\s+monthly (?:audience|listeners)\s*$")
+RELEASE_PARAMS = re.compile(r"[A-Za-z0-9%_=-]{1,800}")
+
+
+def page_counts(response):
+    """What ytmusicapi leaves out of an artist page, read from the raw reply: the plays of each song row
+    ({videoId: "167M"}) and the monthly audience of each related artist ({browseId: "638K"})."""
+    plays, audience = {}, {}
+
+    def dig(node, *path):
+        for step in path:
+            try:
+                node = node[step]
+            except (KeyError, IndexError, TypeError):
+                return None
+        return node
+
+    def texts(runs):
+        return [r.get("text", "") for r in runs or [] if isinstance(r, dict)]
+
+    def walk(node):
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+            return
+        if not isinstance(node, dict):
+            return
+        row = node.get("musicResponsiveListItemRenderer")
+        if isinstance(row, dict):
+            video = dig(row, "playlistItemData", "videoId")
+            for column in row.get("flexColumns") or []:
+                for text in texts(dig(column, "musicResponsiveListItemFlexColumnRenderer", "text", "runs")):
+                    found = PLAYS.match(text)
+                    if video and found:
+                        plays[video] = found.group(1)
+        card = node.get("musicTwoRowItemRenderer")
+        if isinstance(card, dict):
+            browse = dig(card, "navigationEndpoint", "browseEndpoint", "browseId")
+            for text in texts(dig(card, "subtitle", "runs")):
+                found = AUDIENCE.match(text)
+                if browse and found:
+                    audience[browse] = found.group(1)
+        for child in node.values():
+            walk(child)
+
+    walk(response)
+    return plays, audience
+
+
 def build(api, signed_in, get_auth, track, artwork, artist_names):
     def check(value, pattern=BROWSE_ID, what="id"):
         value = str(value or "")
@@ -232,6 +282,29 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
             rows = section.get("results") if isinstance(section, dict) else section
             return only_entities(rows, fallback)
 
+        # The raw page once more, for the numbers the parsed one drops. Without it the page still shows.
+        try:
+            plays, audience = page_counts(api()._send_request("browse", {"browseId": key}))
+        except Exception:
+            plays, audience = {}, {}
+
+        video_section = data.get("videos") if isinstance(data.get("videos"), dict) else {}
+        videos = tracks_of(video_section.get("results"))
+        for raw in video_section.get("results") or []:
+            if isinstance(raw, dict) and raw.get("videoId") and raw.get("views"):
+                plays.setdefault(raw["videoId"], str(raw["views"]))
+
+        def more(name):
+            section = data.get(name)
+            if not isinstance(section, dict) or not section.get("browseId") or not section.get("params"):
+                return None
+            return {"id": section["browseId"], "params": section["params"]}
+
+        related = part("related", "artist")
+        for one in related:
+            if one["id"] in audience:
+                one["monthly"] = audience[one["id"]]
+
         return {
             "id": key,
             "name": data.get("name") or "",
@@ -241,10 +314,22 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
             "songs": tracks_of(songs.get("results")),
             "albums": part("albums", "album"),
             "singles": part("singles", "album"),
-            "related": part("related", "artist"),
+            "related": related,
+            "videos": videos,
+            "videosId": re.sub(r"^VL", "", video_section.get("browseId") or ""),
+            "plays": plays,
+            "monthly": data.get("monthlyListeners") or "",
+            "moreAlbums": more("albums"),
+            "moreSingles": more("singles"),
             "channelId": data.get("channelId") or "",
             "subscribed": bool(data.get("subscribed")),
         }
+
+    def artist_releases(params):
+        key = check(params.get("id"))
+        extra = check(params.get("params"), RELEASE_PARAMS, "params")
+        rows = api().get_artist_albums(key, extra, limit=200)
+        return only_entities(rows, "album")
 
     def links(params):
         """The artist and album ids behind a track, so a name in a list can open its page."""
@@ -270,5 +355,6 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
         "album": album,
         "collection": collection,
         "artist": artist,
+        "artist_releases": artist_releases,
         "track_links": links,
     }

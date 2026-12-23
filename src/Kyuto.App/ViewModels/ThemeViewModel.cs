@@ -28,6 +28,8 @@ public class ThemeViewModel : ViewModelBase
     public bool IsDark { get; private set => Set(ref field, value); }
     /// <summary>The colors follow the cover that plays instead of the accent.</summary>
     public bool Dynamic { get; private set => Set(ref field, value); }
+    /// <summary>The next change of the colors fades in (a new cover); a choice of the user applies at once.</summary>
+    public bool Glide { get; private set => Set(ref field, value); }
     /// <summary>A JSON object with every Material color role as "#rrggbb".</summary>
     public string TokensJson { get; private set => Set(ref field, value); } = "{}";
     /// <summary>file:// URL of the folder with the Google Sans files that ship next to the app.</summary>
@@ -43,7 +45,7 @@ public class ThemeViewModel : ViewModelBase
     public void UseCoverColor(string hex)
     {
         if (AppServices.Theme.UseCoverColor(hex))
-            Sync();
+            Sync(glide: true);
     }
 
     /// <summary>Follows the desktop's light/dark setting. QML calls it from a Timer while the mode is "system".</summary>
@@ -53,8 +55,9 @@ public class ThemeViewModel : ViewModelBase
             Sync();
     }
 
-    private void Sync()
+    private void Sync(bool glide = false)
     {
+        Glide = glide; // before TokensJson: Theme reads it when the colors arrive
         var s = AppServices.Theme.Snapshot;
         Mode = s.Mode;
         Accent = s.Accent;

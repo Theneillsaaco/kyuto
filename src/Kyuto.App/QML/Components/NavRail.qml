@@ -1,10 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Material 3 Expressive navigation rail. Collapsed (96dp): icon in a 56x32 pill with a label under it. Expanded
-// (220dp): icon and label side by side in a 56dp pill. The button on top switches between both, and the items
-// travel there along a spring.
-// current is the key of the active destination; chosen(key) fires on a click, expandToggled() on the top button.
+// Material 3 Expressive navigation rail (96dp): icon in a 56x32 pill with a label under it.
+// current is the key of the active destination; chosen(key) fires on a click.
 Item {
     id: rail
 
@@ -12,23 +10,16 @@ Item {
     readonly property var i18n: Window.window ? Window.window.i18n : null
 
     property string current: ""
-    property bool expanded: false
     property color cActive: theme ? theme.secondaryContainer : "#E8DEF8"
     property color cOnActive: theme ? theme.inkSecondaryContainer : "#1D192B"
     property color cOnSurface: theme ? theme.inkSurface : "#1D1B20"
     property color cOnSurfaceVariant: theme ? theme.inkSurfaceVariant : "#49454F"
 
     signal chosen(string key)
-    signal expandToggled()
 
     function tr(key) { return i18n ? i18n.t(key) : key }
 
-    implicitWidth: expanded ? 220 : 96
-    Behavior on implicitWidth { Anim { type: Anim.DefaultSpatial } }
-
-    // 0 collapsed .. 1 expanded, for what moves inside the items
-    property real open: expanded ? 1 : 0
-    Behavior on open { Anim { type: Anim.DefaultSpatial } }
+    implicitWidth: 96
 
     readonly property var destinations: [
         { key: "home", glyph: "home", label: "nav.home" },
@@ -37,18 +28,8 @@ Item {
         { key: "history", glyph: "history", label: "nav.history" }
     ]
 
-    MIconButton {
-        id: toggle
-        x: 24
-        y: 4
-        containerSize: 48
-        glyph: rail.expanded ? "menu_open" : "menu"
-        tip: rail.tr("tip.more")
-        onClicked: rail.expandToggled()
-    }
-
     Column {
-        anchors.top: toggle.bottom
+        anchors.top: parent.top
         anchors.topMargin: 12
         width: parent.width
         spacing: 4
@@ -61,10 +42,9 @@ Item {
 
                 required property var modelData
                 readonly property bool active: rail.current === modelData.key
-                readonly property real o: Math.max(0, Math.min(1, rail.open))
 
                 width: rail.width
-                height: 64 - 8 * o
+                height: 64
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.name: rail.tr(modelData.label)
@@ -73,11 +53,11 @@ Item {
                 background: null
 
                 contentItem: Item {
-                    Item { // the pill: around the icon when collapsed, around the whole row when expanded
+                    Item { // the pill around the icon
                         id: pill
                         x: 20
-                        width: 56 + (dest.width - 40 - 56) * dest.o
-                        height: 32 + 24 * dest.o
+                        width: 56
+                        height: 32
                         scale: dest.down ? 0.96 : 1
                         Behavior on scale { Anim { type: Anim.FastSpatial } }
 
@@ -96,7 +76,7 @@ Item {
                             radius: height / 2
                             color: rail.cActive
                             opacity: dest.active ? 1 : 0
-                            Behavior on width { enabled: rail.open === 0 || rail.open === 1; Anim { type: Anim.FastSpatial } }
+                            Behavior on width { Anim { type: Anim.FastSpatial } }
                             Behavior on opacity { Anim { type: Anim.FastEffects } }
                         }
 
@@ -108,26 +88,12 @@ Item {
                             tint: dest.active ? rail.cOnActive : rail.cOnSurfaceVariant
                             Behavior on tint { ColorAnimation { duration: 150 } }
                         }
-                        Label {
-                            x: 52
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, parent.width - 64)
-                            visible: opacity > 0
-                            opacity: Math.max(0, dest.o * 2 - 1)
-                            text: rail.tr(dest.modelData.label)
-                            font.pixelSize: 14
-                            font.weight: dest.active ? Font.DemiBold : Font.Medium
-                            color: dest.active ? rail.cOnActive : rail.cOnSurfaceVariant
-                            elide: Text.ElideRight
-                        }
                     }
 
                     Label {
                         y: 36
                         width: 96
                         horizontalAlignment: Text.AlignHCenter
-                        visible: opacity > 0
-                        opacity: Math.max(0, 1 - dest.o * 2)
                         text: rail.tr(dest.modelData.label)
                         font.pixelSize: 12
                         font.weight: dest.active ? Font.DemiBold : Font.Medium

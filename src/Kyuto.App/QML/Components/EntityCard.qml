@@ -15,6 +15,8 @@ Item {
     property string artUrl: ""
     property bool round: false
     property bool showAdd: false
+    /// A 16:9 cover (music videos).
+    property bool video: false
     property string videoId: ""
     readonly property bool hasMenu: showAdd || canLike
     // A real YouTube id and a signed-in account (Main.qml decides). `liked` is read when the menu opens.
@@ -36,17 +38,17 @@ Item {
             Window.window.toast(card.tr(key))
     }
 
-    width: 148
-    height: 148 + 56
+    width: video ? 240 : 148
+    height: art.height + 56
 
     Cover {
         id: art
-        width: 148
-        height: 148
-        radius: card.round ? 74 : area.pressed ? 16 : area.containsMouse ? 40 : 20
+        width: card.width
+        height: card.video ? 135 : 148
+        radius: card.round ? 74 : area.pressed ? 16 : area.containsMouse ? (card.video ? 32 : 40) : 20
         Behavior on radius { Anim { type: Anim.DefaultSpatial } }
         source: card.artUrl
-        pixels: 296
+        pixels: card.video ? 480 : 296
         icon: card.round ? "album" : "music"
     }
 

@@ -182,7 +182,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: 96
+        height: 104
         opacity: root.chromeShown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
         gradient: Gradient {

@@ -103,6 +103,12 @@ type TrackCollection = {
     Tracks: Track[]
 }
 
+/// The two values YouTube needs to list every album or single of an artist.
+[<AllowNullLiteral>]
+type ReleasesLink(id: string, parameters: string) =
+    member _.Id = id
+    member _.Parameters = parameters
+
 type ArtistPage = {
     Id: string
     Name: string
@@ -117,6 +123,17 @@ type ArtistPage = {
     ChannelId: string
     /// The signed-in account follows this artist.
     Subscribed: bool
+    /// The official music videos (the ones shown on the page).
+    Videos: Track[]
+    /// Playlist with every music video, "" when the page already shows them all.
+    VideosId: string
+    /// Short counts by video id ("167M"): plays of the songs, views of the videos.
+    Plays: IReadOnlyDictionary<string, string>
+    /// Monthly audience ("29.1M"), "" when YouTube does not say.
+    MonthlyAudience: string
+    /// Where the full lists of albums and singles are, null when the page already shows them all.
+    MoreAlbums: ReleasesLink
+    MoreSingles: ReleasesLink
 }
 
 /// What a search found: Tracks (songs and videos) and Entities (albums, artists, playlists), each in the order
@@ -149,6 +166,8 @@ type IBrowseProvider =
     /// A public playlist or a mix.
     abstract Collection: id: string -> Task<TrackCollection>
     abstract Artist: id: string -> Task<ArtistPage>
+    /// Every album or single behind a ReleasesLink of an artist page.
+    abstract ArtistReleases: link: ReleasesLink -> Task<Entity[]>
     /// filter: "" for everything, or songs, videos, albums, artists or playlists.
     abstract SearchTyped: query: string * filter: string -> Task<SearchHits>
     abstract Suggestions: query: string -> Task<string[]>

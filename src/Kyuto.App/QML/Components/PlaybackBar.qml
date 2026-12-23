@@ -48,7 +48,7 @@ Rectangle {
         anchors.leftMargin: 20
         anchors.rightMargin: 20
         anchors.topMargin: 8
-        anchors.bottomMargin: 8
+        anchors.bottomMargin: 10
         spacing: 0
 
         RowLayout {
@@ -147,23 +147,37 @@ Rectangle {
                                 onClicked: Window.window.openAlbumOf(root.playback.currentId)
                             }
                         }
-                        Label {
-                            id: artistText
+                        // The name takes all the room it needs; the views show only if they fit whole beside it.
+                        Item {
                             Layout.fillWidth: true
-                            text: root.playback.currentArtist
-                            color: artistLink.containsMouse && root.linkable ? root.theme.primary : root.theme.inkSurfaceVariant
-                            font.pixelSize: 12
-                            font.underline: artistLink.containsMouse && root.linkable
-                            elide: Text.ElideRight
+                            implicitWidth: artistText.implicitWidth + (viewsLabel.text === "" ? 0 : viewsLabel.implicitWidth + 4)
+                            implicitHeight: artistText.implicitHeight
 
-                            MouseArea {
-                                id: artistLink
-                                width: Math.min(artistText.implicitWidth, artistText.width)
-                                height: artistText.height
-                                enabled: root.linkable
-                                hoverEnabled: true
-                                cursorShape: root.linkable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: Window.window.openArtistOf(root.playback.currentId)
+                            Label {
+                                id: artistText
+                                width: Math.min(implicitWidth, parent.width)
+                                text: root.playback.currentArtist
+                                color: artistLink.containsMouse && root.linkable ? root.theme.primary : root.theme.inkSurfaceVariant
+                                font.pixelSize: 12
+                                font.underline: artistLink.containsMouse && root.linkable
+                                elide: Text.ElideRight
+
+                                MouseArea {
+                                    id: artistLink
+                                    anchors.fill: parent
+                                    enabled: root.linkable
+                                    hoverEnabled: true
+                                    cursorShape: root.linkable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: Window.window.openArtistOf(root.playback.currentId)
+                                }
+                            }
+                            Label {
+                                id: viewsLabel
+                                x: artistText.width + 4
+                                visible: text !== "" && x + implicitWidth <= parent.width + 1
+                                text: root.playback.viewsText === "" ? "" : "· " + root.playback.viewsText
+                                color: root.theme.inkSurfaceVariant
+                                font.pixelSize: 12
                             }
                         }
                     }
@@ -199,8 +213,8 @@ Rectangle {
                     glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
                     tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
                     filled: true
-                    containerSize: 56
-                    wide: 1.4
+                    containerSize: 48
+                    wide: 1.35
                     square: root.playback.isLoaded && !root.playback.paused
                     enabled: root.queue.count > 0
                     onClicked: root.playback.toggle()
@@ -208,7 +222,7 @@ Rectangle {
                     // The track is loading or filling its cache.
                     CircularProgress {
                         anchors.centerIn: parent
-                        size: 48
+                        size: 40
                         color: root.theme.inkPrimary
                         thickness: 3
                         visible: root.playback.buffering
@@ -231,10 +245,11 @@ Rectangle {
                 }
             }
 
-            // Right block: volume, speed and sleep timer (responsive to window width).
+            // Right block: volume, speed and sleep timer. In a narrow window it is only the menu button, so it
+            // leaves the free width to the track info.
             Item {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
+                Layout.fillWidth: !root.narrow
+                Layout.preferredWidth: root.narrow ? 40 : 1
                 Layout.fillHeight: true
 
                 RowLayout {

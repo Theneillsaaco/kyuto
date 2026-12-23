@@ -111,9 +111,6 @@ ApplicationWindow {
         }
     }
 
-    // Null until the user uses the rail's button: until then it follows the window width.
-    property var railChoice: null
-    readonly property bool railExpanded: railChoice !== null ? railChoice : width >= 1280
 
     property bool queueOpen: true
     property bool lyricsOpen: false
@@ -225,7 +222,7 @@ ApplicationWindow {
     NavigationViewModel { id: navVm }
     HistoryViewModel { id: historyVm }
     // Theme is a singleton (pragma Singleton): the view model only feeds it.
-    Theme { id: appTheme; tokensJson: themeVm.tokensJson }
+    Theme { id: appTheme; tokensJson: themeVm.tokensJson; glide: themeVm.glide }
     Tr { id: appTr; json: localeVm.stringsJson }
 
     // The queue and lyrics panels are built once and only moved and faded. Creating and destroying them on every
@@ -601,8 +598,6 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 Layout.preferredWidth: implicitWidth
                 current: navVm.section
-                expanded: win.railExpanded
-                onExpandToggled: win.railChoice = !win.railExpanded
                 onChosen: (key) => {
                     win.playerMode = "mini"
                     navVm.goRoot(key)
@@ -734,7 +729,7 @@ ApplicationWindow {
             Layout.rightMargin: 12
             Layout.topMargin: 8
             Layout.bottomMargin: 12
-            Layout.preferredHeight: 96
+            Layout.preferredHeight: 104
             visible: win.playerMode !== "full"
         }
     }

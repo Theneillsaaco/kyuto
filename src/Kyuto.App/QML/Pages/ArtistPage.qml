@@ -36,41 +36,103 @@ Item {
         font.weight: Font.Bold
     }
 
-    // A horizontal shelf of cards; it hides itself when its model is empty.
+    // A section title with "show all" at its right.
+    component SectionHeader: RowLayout {
+        id: sectionHeader
+
+        property string heading: ""
+        property bool more: false
+
+        signal moreRequested()
+
+        Layout.fillWidth: true
+        spacing: 8
+
+        SectionTitle { Layout.fillWidth: true; text: sectionHeader.heading; elide: Text.ElideRight }
+        MButton {
+            Layout.topMargin: 12
+            Layout.rightMargin: 20
+            visible: sectionHeader.more
+            kind: "tonal"
+            text: root.tr("artist.seeAll")
+            onClicked: sectionHeader.moreRequested()
+        }
+    }
+
+    // A horizontal shelf of cards; it hides itself when its model is empty. `expanded` (the full list) wraps the
+    // cards into a grid.
     component Shelf: ColumnLayout {
         id: shelf
 
         property string heading: ""
         property var shelfModel: null
         property bool round: false
+        property bool video: false
+        property bool more: false
+        property bool expanded: false
+        readonly property int cardHeight: (video ? 135 : 148) + 56
 
-        signal activated(string kind, string entityId)
+        signal activated(string kind, string entityId, int position)
+        signal moreRequested()
+        signal addRequested(int position)
+        signal playNextRequested(int position)
 
         Layout.fillWidth: true
-        visible: strip.count > 0
+        visible: cards.count > 0
         spacing: 12
 
-        SectionTitle { text: shelf.heading }
+        SectionHeader { heading: shelf.heading; more: shelf.more; onMoreRequested: shelf.moreRequested() }
 
         ListView {
             id: strip
+            visible: !shelf.expanded
             Layout.fillWidth: true
-            Layout.preferredHeight: 148 + 56 + 4
+            Layout.preferredHeight: shelf.cardHeight + 4
             orientation: ListView.Horizontal
             clip: true
             spacing: 16
             leftMargin: 20
             rightMargin: 20
             boundsBehavior: Flickable.StopAtBounds
-            model: shelf.shelfModel
+            model: shelf.expanded ? null : shelf.shelfModel
+            delegate: card
+        }
 
-            delegate: EntityCard {
+        Flow {
+            visible: shelf.expanded
+            Layout.fillWidth: true
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
+            spacing: 16
+
+            Repeater {
+                id: grid
+                model: shelf.expanded ? shelf.shelfModel : null
+                delegate: card
+            }
+        }
+
+        QtObject {
+            id: cards
+            readonly property int count: shelf.expanded ? grid.count : strip.count
+        }
+
+        Component {
+            id: card
+
+            EntityCard {
                 required property var model
+                required property int index
                 heading: model.title
                 supporting: model.subtitle
                 artUrl: model.artUrl
                 round: shelf.round
-                onActivated: shelf.activated(model.kind, model.entityId)
+                video: shelf.video
+                showAdd: shelf.video
+                videoId: shelf.video ? model.entityId : ""
+                onActivated: shelf.activated(model.kind, model.entityId, index)
+                onAddRequested: shelf.addRequested(index)
+                onPlayNextRequested: shelf.playNextRequested(index)
             }
         }
     }
@@ -129,6 +191,14 @@ Item {
                         font.weight: Font.Bold
                         elide: Text.ElideRight
                     }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: root.nav.artistMonthly !== ""
+                        text: root.nav.artistMonthly
+                        color: root.theme ? root.theme.inkSurfaceVariant : "#49454F"
+                        font.pixelSize: 14
+                        elide: Text.ElideRight
+                    }
 
                     RowLayout {
                         spacing: 8
@@ -171,7 +241,12 @@ Item {
                 elide: Text.ElideRight
             }
 
-            SectionTitle { visible: songs.count > 0; text: root.tr("artist.songs") }
+            SectionHeader {
+                visible: songs.count > 0
+                heading: root.tr("artist.songs")
+                more: root.nav.moreArtistSongs
+                onMoreRequested: root.nav.openArtistSongs()
+            }
 
             Repeater {
                 id: songs
@@ -198,13 +273,29 @@ Item {
             }
 
             Shelf {
+                heading: root.tr("artist.videos")
+                shelfModel: root.nav.artistVideos
+                video: true
+                more: root.nav.moreArtistVideos
+                onMoreRequested: root.nav.openArtistVideos()
+                onActivated: (kind, entityId, position) => root.nav.playArtistVideo(position)
+                onAddRequested: (position) => root.nav.addArtistVideo(position)
+                onPlayNextRequested: (position) => root.nav.playNextArtistVideo(position)
+            }
+            Shelf {
                 heading: root.tr("artist.albums")
                 shelfModel: root.nav.artistAlbums
+                more: root.nav.moreArtistAlbums
+                expanded: root.nav.allArtistAlbums
+                onMoreRequested: root.nav.showAllArtistAlbums()
                 onActivated: (kind, entityId) => root.entityActivated(kind, entityId)
             }
             Shelf {
                 heading: root.tr("artist.singles")
                 shelfModel: root.nav.artistSingles
+                more: root.nav.moreArtistSingles
+                expanded: root.nav.allArtistSingles
+                onMoreRequested: root.nav.showAllArtistSingles()
                 onActivated: (kind, entityId) => root.entityActivated(kind, entityId)
             }
             Shelf {

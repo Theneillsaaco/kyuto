@@ -55,8 +55,23 @@ public partial class YtSidecarProvider : IBrowseProvider
             ReadEntities(r.GetProperty("singles")),
             ReadEntities(r.GetProperty("related")),
             Text(r, "channelId"),
-            r.TryGetProperty("subscribed", out var subscribed) && subscribed.ValueKind == JsonValueKind.True);
+            r.TryGetProperty("subscribed", out var subscribed) && subscribed.ValueKind == JsonValueKind.True,
+            [.. r.GetProperty("videos").EnumerateArray().Select(ToTrack)],
+            Text(r, "videosId"),
+            r.GetProperty("plays").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? ""),
+            Text(r, "monthly"),
+            ToReleases(r, "moreAlbums"),
+            ToReleases(r, "moreSingles"));
     }
+
+    public async Task<Entity[]> ArtistReleases(ReleasesLink link) =>
+        ReadEntities(await CallAsync("artist_releases", new { id = link.Id, @params = link.Parameters },
+            SidecarProtocol.ResolveTimeout));
+
+    private static ReleasesLink? ToReleases(JsonElement r, string name) =>
+        r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object
+            ? new ReleasesLink(Text(v, "id"), Text(v, "params"))
+            : null;
 
     public async Task<SearchHits> SearchTyped(string query, string filter)
     {
@@ -130,7 +145,8 @@ public partial class YtSidecarProvider : IBrowseProvider
         if (id.Length == 0)
             return null;
 
-        var extra = Text(e, "subscribers") is { Length: > 0 } subs ? I18n.tf("entity.subscribers", [subs])
+        var extra = Text(e, "monthly") is { Length: > 0 } monthly ? I18n.tf("artist.monthly", [monthly])
+            : Text(e, "subscribers") is { Length: > 0 } subs ? I18n.tf("entity.subscribers", [subs])
             : JsonRead.Number(e, "count") is var count and > 0 ? I18n.tf("playlist.songs.many", [(int)count])
             : "";
         var subtitle = Text(e, "subtitle");

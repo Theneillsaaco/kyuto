@@ -17,7 +17,9 @@ QtObject {
     // Google Sans ships in Fonts/ (Main.qml loads it); the window hands it down to every Label and control.
     readonly property string fontFamily: "Google Sans"
 
-    // Colors glide from the old scheme to the new one (a new cover, light/dark, another accent) instead of jumping.
+    // A choice in Settings applies at once: every step of a fade re-evaluates all the roles and every binding that
+    // reads them, which feels slow after a click. Only a new cover (glide) fades from the old scheme to the new one.
+    property bool glide: false
     // `blend` runs 0 -> 1 while it changes; every role is the mix of the old and the new value.
     property var tokens: ({})
     property var previousTokens: ({})
@@ -41,7 +43,7 @@ QtObject {
     onTokensJsonChanged: {
         const next = parse(tokensJson)
         const first = Object.keys(tokens).length === 0
-        if (!first) {
+        if (!first && glide) {
             // Start from what is on screen right now, in case a change interrupts another one.
             const shown = ({})
             for (const key in next)
@@ -49,10 +51,10 @@ QtObject {
             previousTokens = shown
         }
         tokens = next
-        if (first) {
+        fade.stop()
+        if (first || !glide) {
             blend = 1
         } else {
-            fade.stop()
             blend = 0
             fade.start()
         }
