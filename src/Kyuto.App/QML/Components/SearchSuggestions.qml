@@ -110,7 +110,8 @@ Popup {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 24
+                radius: entry.index === root.current ? 12 : 24
+                Behavior on radius { Anim { type: Anim.FastSpatial } }
                 color: root.theme ? root.theme.inkSurface : "#1D1B20"
                 opacity: entry.index === root.current ? 0.12 : area.containsMouse ? 0.08 : 0
                 Behavior on opacity { NumberAnimation { duration: 100 } }

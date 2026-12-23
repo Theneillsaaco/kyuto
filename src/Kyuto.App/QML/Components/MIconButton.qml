@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Material 3 icon button: 40dp container, 24dp icon. State layers: hover 8%, focus/pressed 10%.
-// filled: primary container (play/pause). selected: tonal container (toggle that is on).
-// Expressive motion: the shape shows the state. A toggle that is on is a rounded square, one that is off a circle,
-// and a pressed button squares off and shrinks along a spring.
+// Material 3 Expressive icon button. containerSize is the height; wide makes the container wider than tall (narrow:
+// below 1). State layers: hover 8%, focus/pressed 10%.
+// filled: primary container (play/pause). tonal: secondary container. selected: toggle that is on.
+// square: rounded square instead of a circle (play/pause while it plays).
+// The shape shows the state: on = rounded square, off = circle, pressed = squarer. It morphs along a spring.
 // tip: the tooltip (and the accessible name). Imports the Basic style explicitly so no system style can change it.
 Button {
     id: control
@@ -15,7 +16,11 @@ Button {
     property string tip: ""
     property bool selected: false
     property bool filled: false
+    property bool tonal: false
+    property bool square: false
     property real containerSize: 40
+    property real wide: 1
+    property real iconSize: containerSize >= 80 ? 32 : containerSize >= 36 ? 24 : 20
     property color cPrimary: theme ? theme.primary : "#6750A4"
     property color cOnPrimary: theme ? theme.inkPrimary : "#FFFFFF"
     property color cSecondaryContainer: theme ? theme.secondaryContainer : "#E8DEF8"
@@ -24,17 +29,15 @@ Button {
     property color cOnSurfaceVariant: theme ? theme.inkSurfaceVariant : "#49454F"
 
     readonly property color content: filled ? cOnPrimary
-        : selected ? cOnSecondaryContainer : cOnSurfaceVariant
+        : selected || tonal ? cOnSecondaryContainer : cOnSurfaceVariant
 
-    readonly property real restRadius: selected && !filled ? containerSize * 0.32 : containerSize / 2
-    property real shapeRadius: down ? containerSize * 0.28 : restRadius
+    readonly property real restRadius: square || (selected && !filled) ? containerSize * 0.3 : containerSize / 2
+    property real shapeRadius: down ? containerSize * 0.2 : restRadius
     Behavior on shapeRadius { Anim { type: Anim.FastSpatial } }
 
-    scale: down ? 0.92 : 1
-    Behavior on scale { Anim { type: Anim.FastSpatial } }
-
-    implicitWidth: containerSize
+    implicitWidth: Math.round(containerSize * wide)
     implicitHeight: containerSize
+    Behavior on implicitWidth { Anim { type: Anim.FastSpatial } }
     padding: 0
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
@@ -48,7 +51,7 @@ Button {
         Icon {
             anchors.centerIn: parent
             name: control.glyph
-            size: 24
+            size: control.iconSize
             tint: control.enabled ? control.content : Qt.alpha(control.cOnSurface, 0.38)
             Behavior on tint { ColorAnimation { duration: 150 } }
         }
@@ -58,7 +61,7 @@ Button {
         radius: Math.max(0, control.shapeRadius)
         color: !control.enabled ? (control.filled ? Qt.alpha(control.cOnSurface, 0.12) : "transparent")
             : control.filled ? control.cPrimary
-                : control.selected ? control.cSecondaryContainer : "transparent"
+                : control.selected || control.tonal ? control.cSecondaryContainer : "transparent"
 
         Behavior on color { ColorAnimation { duration: 150 } }
 

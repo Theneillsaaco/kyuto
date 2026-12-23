@@ -80,18 +80,22 @@ Item {
                     Layout.fillWidth: true
                     text: shelf.modelData.title
                     color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                    font.pixelSize: 24
-                    font.weight: Font.Medium
+                    font.pixelSize: 28
+                    font.weight: Font.Bold
                     elide: Text.ElideRight
                 }
                 MIconButton {
                     glyph: "back"
+                    tonal: enabled
+                    wide: 0.8
                     enabled: !shelf.view.atXBeginning
                     onClicked: shelf.slide(-shelf.view.width * 0.8)
                 }
                 MIconButton {
                     glyph: "back"
                     rotation: 180
+                    tonal: enabled
+                    wide: 0.8
                     enabled: !shelf.view.atXEnd
                     onClicked: shelf.slide(shelf.view.width * 0.8)
                 }

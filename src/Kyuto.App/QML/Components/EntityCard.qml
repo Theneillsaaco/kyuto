@@ -43,7 +43,8 @@ Item {
         id: art
         width: 148
         height: 148
-        radius: card.round ? 74 : 20
+        radius: card.round ? 74 : area.pressed ? 16 : area.containsMouse ? 40 : 20
+        Behavior on radius { Anim { type: Anim.DefaultSpatial } }
         source: card.artUrl
         pixels: 296
         icon: card.round ? "album" : "music"

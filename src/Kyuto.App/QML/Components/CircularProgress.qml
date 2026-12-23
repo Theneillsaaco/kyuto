@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Material 3 circular progress, indeterminate (the YouTube kind): an arc that turns all the time while it grows and
-// shrinks, the head running ahead of the tail. Two animated numbers and one arc; it stops by itself when hidden.
+// Material 3 Expressive circular progress, indeterminate: a wavy arc that turns while it grows and shrinks.
+// Two animated numbers and one polyline; it stops by itself when hidden.
 Item {
     id: root
 
@@ -26,6 +26,21 @@ Item {
 
     readonly property real head: 20 + 270 * ease(Math.min(1, p / 0.6))
     readonly property real tail: 270 * ease(Math.max(0, (p - 0.4) / 0.6))
+
+    readonly property int waves: size < 32 ? 6 : 9
+    readonly property real amplitude: size * 0.035
+
+    function arc(start, sweep) {
+        const radius = (size - thickness) / 2 - amplitude
+        const steps = Math.max(2, Math.ceil(sweep / 4))
+        const out = []
+        for (let i = 0; i <= steps; i++) {
+            const a = (start + sweep * i / steps) * Math.PI / 180
+            const r = radius + amplitude * Math.sin(waves * a)
+            out.push(Qt.point(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a)))
+        }
+        return out
+    }
 
     NumberAnimation on spin {
         from: 0
@@ -53,15 +68,8 @@ Item {
             strokeWidth: root.thickness
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
-
-            PathAngleArc {
-                centerX: root.size / 2
-                centerY: root.size / 2
-                radiusX: (root.size - root.thickness) / 2
-                radiusY: (root.size - root.thickness) / 2
-                startAngle: root.cycle * 270 + root.tail - 90
-                sweepAngle: root.head - root.tail
-            }
+            joinStyle: ShapePath.RoundJoin
+            PathPolyline { path: root.arc(root.cycle * 270 + root.tail - 90, root.head - root.tail) }
         }
     }
 }

@@ -34,8 +34,8 @@ Item {
                 Layout.fillWidth: true
                 text: root.tr("history.title") + (root.vm.count > 0 ? " · " + root.vm.count : "")
                 color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                font.pixelSize: 20
-                font.weight: Font.Medium
+                font.pixelSize: 28
+                font.weight: Font.Bold
                 elide: Text.ElideRight
             }
             MButton {

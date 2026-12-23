@@ -127,8 +127,8 @@ Item {
                 Layout.fillWidth: true
                 text: root.vm.openListTitle + (root.vm.listCount > 0 ? " · " + root.vm.listCount : "")
                 color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                font.pixelSize: 16
-                font.weight: Font.Medium
+                font.pixelSize: 22
+                font.weight: Font.Bold
                 elide: Text.ElideRight
             }
             MButton {

@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
 
-// Material 3 slider. Two looks:
-//   expressive: false  a flat track (volume).
+// Material 3 Expressive slider. Two looks:
+//   expressive: false  a thick flat track with a tall bar handle (volume).
 //   expressive: true   the progress is a wave that moves while `playing` and fades to flat when it is not (the seek bar).
 // The wave path is built once per width and only slid sideways, so playing costs one animated number.
 Slider {
@@ -23,17 +23,18 @@ Slider {
 
     signal changedByUser(real v)
 
-    readonly property real trackHeight: 7
+    readonly property real trackHeight: expressive ? 8 : 16
+    readonly property real outerRadius: expressive ? trackHeight / 2 : 6
     readonly property real handleWidth: 4
-    readonly property real handleHeight: 24
-    readonly property real gap: 8
-    readonly property real stopSize: 3
-    readonly property real amplitude: 2.5
-    readonly property real wavelength: 48
-    readonly property real waveBox: 14
+    readonly property real handleHeight: expressive ? 28 : 32
+    readonly property real gap: 6
+    readonly property real stopSize: 4
+    readonly property real amplitude: 3
+    readonly property real wavelength: 40
+    readonly property real waveBox: 16
 
     padding: 0
-    implicitHeight: 28
+    implicitHeight: 32
     implicitWidth: 160
     hoverEnabled: true
     opacity: enabled ? 1 : 0.38
@@ -90,7 +91,7 @@ Slider {
             opacity: slider.expressive ? 1 - slider.waveMix : 1
             width: slider.activeEnd
             height: parent.height
-            radius: height / 2
+            radius: slider.outerRadius
             topRightRadius: 2
             bottomRightRadius: 2
             color: slider.cPrimary
@@ -150,7 +151,7 @@ Slider {
             width: Math.max(0, parent.width - x)
             height: parent.height
             visible: width > 0.5
-            radius: height / 2
+            radius: slider.outerRadius
             topLeftRadius: 2
             bottomLeftRadius: 2
             color: slider.cInactive

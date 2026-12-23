@@ -110,15 +110,12 @@ Rectangle {
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            spacing: 4
+            spacing: 8
 
             MIconButton {
-                glyph: "shuffle"
-                tip: root.tr("tip.shuffle")
-                selected: root.playback.shuffle
-                onClicked: root.playback.toggleShuffle()
-            }
-            MIconButton {
+                tonal: true
+                containerSize: 56
+                wide: 0.86
                 glyph: "previous"
                 tip: root.tr("tip.previous")
                 enabled: root.playback.canPrevious
@@ -128,14 +125,31 @@ Rectangle {
                 glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
                 tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
                 filled: true
-                containerSize: 48
+                containerSize: 72
+                wide: 1.2
+                square: root.playback.isLoaded && !root.playback.paused
                 onClicked: root.playback.toggle()
             }
             MIconButton {
+                tonal: true
+                containerSize: 56
+                wide: 0.86
                 glyph: "next"
                 tip: root.tr("tip.next")
                 enabled: root.playback.canNext
                 onClicked: root.playback.next()
+            }
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 4
+
+            MIconButton {
+                glyph: "shuffle"
+                tip: root.tr("tip.shuffle")
+                selected: root.playback.shuffle
+                onClicked: root.playback.toggleShuffle()
             }
             MIconButton {
                 glyph: root.playback.repeatMode === "one" ? "repeat_one" : "repeat"

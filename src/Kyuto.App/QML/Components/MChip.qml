@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 
-// Material 3 filter chip: 32dp, 8dp corners, outlined; selected = secondary container + check.
+// Material 3 Expressive filter chip: 32dp, 8dp corners, outlined; selected morphs to a pill with a check.
 // State layers: hover 8%, focus/pressed 10%. Imports the Basic style explicitly.
 Button {
     id: control
@@ -42,7 +42,8 @@ Button {
     }
 
     background: Rectangle {
-        radius: 8
+        radius: control.down ? 8 : control.selected ? height / 2 : 8
+        Behavior on radius { Anim { type: Anim.FastSpatial } }
         color: control.selected ? control.cSecondaryContainer : "transparent"
         border.width: control.selected ? 0 : 1
         border.color: control.cOutline

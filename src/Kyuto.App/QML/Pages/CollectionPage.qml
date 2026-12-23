@@ -117,8 +117,8 @@ Item {
                         Layout.fillWidth: true
                         text: root.nav.collectionTitle
                         color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                        font.pixelSize: 30
-                        font.weight: Font.Medium
+                        font.pixelSize: 36
+                        font.weight: Font.Bold
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
@@ -150,12 +150,16 @@ Item {
                         spacing: 8
 
                         MButton {
+                            size: "m"
+                            glyph: "play"
                             text: root.tr("action.play")
                             enabled: root.nav.collectionCount > 0
                             onClicked: root.nav.playCollection(false)
                         }
                         MButton {
                             kind: "tonal"
+                            size: "m"
+                            glyph: "shuffle"
                             text: root.tr("action.shuffle")
                             enabled: root.nav.collectionCount > 0
                             onClicked: root.nav.playCollection(true)

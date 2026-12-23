@@ -29,7 +29,8 @@ Item {
             y: 8
             width: parent.width - 32
             height: 140
-            radius: 24
+            radius: topArea.pressed ? 20 : topArea.containsMouse ? 48 : 32
+            Behavior on radius { Anim { type: Anim.DefaultSpatial } }
             color: root.theme ? root.theme.surfaceContainerHigh : "#ECE6F0"
 
             Rectangle { // state layer
@@ -74,8 +75,8 @@ Item {
                         Layout.fillWidth: true
                         text: root.vm.topTitle
                         color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                        font.pixelSize: 24
-                        font.weight: Font.Medium
+                        font.pixelSize: 28
+                        font.weight: Font.Bold
                         elide: Text.ElideRight
                     }
                     Label {
@@ -92,6 +93,7 @@ Item {
                     glyph: "play"
                     filled: true
                     containerSize: 56
+                    wide: 1.4
                     tip: root.tr("action.play")
                     onClicked: root.openTop()
                 }
@@ -120,27 +122,14 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        Flow {
+        MButtonGroup {
             Layout.fillWidth: true
             Layout.margins: 16
             Layout.bottomMargin: 8
-            spacing: 8
-
-            Repeater {
-                model: [
-                    { key: "songs", label: "filter.songs" },
-                    { key: "videos", label: "filter.videos" },
-                    { key: "albums", label: "filter.albums" },
-                    { key: "artists", label: "filter.artists" },
-                    { key: "playlists", label: "filter.playlists" }
-                ]
-                MChip {
-                    required property var modelData
-                    text: root.tr(modelData.label)
-                    selected: root.vm.filter === modelData.key
-                    onClicked: root.vm.chooseFilter(modelData.key)
-                }
-            }
+            options: ["songs", "videos", "albums", "artists", "playlists"]
+                .map(key => ({ key: key, label: root.tr("filter." + key) }))
+            current: root.vm.filter
+            onChosen: (key) => root.vm.chooseFilter(key)
         }
 
         Item {

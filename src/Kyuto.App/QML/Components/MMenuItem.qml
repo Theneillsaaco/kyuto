@@ -13,7 +13,7 @@ MenuItem {
     property color cOnSurfaceVariant: theme ? theme.inkSurfaceVariant : "#49454F"
 
     implicitWidth: 232
-    implicitHeight: visible ? 48 : 0
+    implicitHeight: visible ? 44 : 0
     height: visible ? implicitHeight : 0
     padding: 0
     hoverEnabled: true
@@ -39,8 +39,9 @@ MenuItem {
     }
 
     background: Rectangle {
-        radius: 8
+        radius: item.down ? 8 : 12
         color: "transparent"
+        Behavior on radius { Anim { type: Anim.FastSpatial } }
 
         Rectangle { // state layer
             anchors.fill: parent

@@ -27,7 +27,7 @@ ColumnLayout {
         rightPadding: 16
         verticalAlignment: TextInput.AlignVCenter
         background: Rectangle {
-            radius: 8
+            radius: 12
             color: "transparent"
             border.width: parent.activeFocus ? 2 : 1
             border.color: parent.activeFocus ? root.theme.primary : root.theme.outline

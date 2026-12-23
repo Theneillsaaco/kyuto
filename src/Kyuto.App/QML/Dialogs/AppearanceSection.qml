@@ -20,8 +20,8 @@ ColumnLayout {
 
     component Heading: Label {
         color: section.theme.primary
-        font.pixelSize: 14
-        font.weight: Font.Medium
+        font.pixelSize: 16
+        font.weight: Font.Bold
     }
 
     component Choices: Flow {
@@ -31,20 +31,12 @@ ColumnLayout {
 
     Heading { text: section.tr("appearance.title") }
 
-    Choices {
-        Repeater {
-            model: [
-                { key: "system", label: "mode.system" },
-                { key: "light", label: "mode.light" },
-                { key: "dark", label: "mode.dark" }
-            ]
-            MChip {
-                required property var modelData
-                text: section.tr(modelData.label)
-                selected: section.vm.mode === modelData.key
-                onClicked: section.vm.chooseMode(modelData.key)
-            }
-        }
+    MButtonGroup {
+        Layout.fillWidth: true
+        options: ["system", "light", "dark"]
+            .map(key => ({ key: key, label: section.tr("mode." + key) }))
+        current: section.vm.mode
+        onChosen: (key) => section.vm.chooseMode(key)
     }
 
     MSwitch {
@@ -79,7 +71,8 @@ ColumnLayout {
                 readonly property color seed: Qt.color(modelData)
                 width: 40
                 height: 40
-                radius: 20
+                radius: chosen ? 12 : 20
+                Behavior on radius { Anim { type: Anim.FastSpatial } }
                 color: seed
                 border.width: chosen ? 3 : 1
                 border.color: chosen ? section.theme.inkSurface : section.theme.outlineVariant
@@ -117,7 +110,7 @@ ColumnLayout {
             rightPadding: 16
             verticalAlignment: TextInput.AlignVCenter
             background: Rectangle {
-                radius: 8
+                radius: 12
                 color: "transparent"
                 border.width: hexField.activeFocus ? 2 : 1
                 border.color: hexField.activeFocus ? section.theme.primary : section.theme.outline
@@ -138,22 +131,12 @@ ColumnLayout {
         font.pixelSize: 12
     }
 
-    Choices {
-        Repeater {
-            model: [
-                { key: "tonalSpot", label: "variant.tonalSpot" },
-                { key: "neutral", label: "variant.neutral" },
-                { key: "vibrant", label: "variant.vibrant" },
-                { key: "expressive", label: "variant.expressive" },
-                { key: "content", label: "variant.content" }
-            ]
-            MChip {
-                required property var modelData
-                text: section.tr(modelData.label)
-                selected: section.vm.variant === modelData.key
-                onClicked: section.vm.chooseVariant(modelData.key)
-            }
-        }
+    MButtonGroup {
+        Layout.fillWidth: true
+        options: ["tonalSpot", "neutral", "vibrant", "expressive", "content"]
+            .map(key => ({ key: key, label: section.tr("variant." + key) }))
+        current: section.vm.variant
+        onChosen: (key) => section.vm.chooseVariant(key)
     }
 
     Label {
@@ -162,19 +145,11 @@ ColumnLayout {
         font.pixelSize: 12
     }
 
-    Choices {
-        Repeater {
-            model: [
-                { key: "standard", label: "contrast.standard" },
-                { key: "medium", label: "contrast.medium" },
-                { key: "high", label: "contrast.high" }
-            ]
-            MChip {
-                required property var modelData
-                text: section.tr(modelData.label)
-                selected: section.vm.contrast === modelData.key
-                onClicked: section.vm.chooseContrast(modelData.key)
-            }
-        }
+    MButtonGroup {
+        Layout.fillWidth: true
+        options: ["standard", "medium", "high"]
+            .map(key => ({ key: key, label: section.tr("contrast." + key) }))
+        current: section.vm.contrast
+        onChosen: (key) => section.vm.chooseContrast(key)
     }
 }

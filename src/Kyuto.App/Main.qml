@@ -49,6 +49,8 @@ ApplicationWindow {
     // Leaf components find the theme and the texts through the window: Window.window.theme, Window.window.i18n.
     readonly property var theme: appTheme
     readonly property var i18n: appTr
+    // For the Loaded components: inside them "playback: playback" would bind the property to itself.
+    readonly property var player: playback
 
     function tr(key) { return appTr.t(key) }
 
@@ -108,6 +110,10 @@ ApplicationWindow {
             playback.setVolume(lastVolume > 0 ? lastVolume : 60)
         }
     }
+
+    // Null until the user uses the rail's button: until then it follows the window width.
+    property var railChoice: null
+    readonly property bool railExpanded: railChoice !== null ? railChoice : width >= 1280
 
     property bool queueOpen: true
     property bool lyricsOpen: false
@@ -229,7 +235,7 @@ ApplicationWindow {
         id: queuePanel
         parent: win.compact ? compactHost : wideQueueHost
         anchors.fill: parent
-        radius: 28
+        radius: 32
         color: appTheme.surface
         clip: true
         vm: queueVm
@@ -253,7 +259,7 @@ ApplicationWindow {
         id: lyricsPanel
         parent: win.compact ? compactHost : wideLyricsHost
         anchors.fill: parent
-        radius: 28
+        radius: 32
         color: appTheme.surface
         clip: true
         vm: lyricsVm
@@ -508,8 +514,8 @@ ApplicationWindow {
                 elide: Text.ElideRight
                 maximumLineCount: 1
                 color: appTheme.inkSurface
-                font.pixelSize: 24
-                font.weight: Font.DemiBold
+                font.pixelSize: 28
+                font.weight: Font.Bold
             }
 
             Item {
@@ -540,33 +546,47 @@ ApplicationWindow {
                     searchVm.search(query)
                 }
             }
-            MIconButton {
-                glyph: "album"
-                tip: win.tr("tip.player")
-                selected: win.playerOpen
-                onClicked: win.playerMode = win.playerOpen ? "mini" : "page"
-            }
-            MIconButton {
-                glyph: "lyrics"
-                tip: win.tr("tip.lyrics")
-                selected: win.lyricsOpen
-                onClicked: win.lyricsOpen = !win.lyricsOpen
-            }
-            MIconButton {
-                glyph: "queue"
-                tip: win.tr("tip.queue")
-                selected: win.queueOpen
-                onClicked: win.queueOpen = !win.queueOpen
-            }
-            MIconButton {
-                glyph: "mini"
-                tip: win.tr("tip.miniPlayer")
-                onClicked: win.enterMini()
-            }
-            MIconButton {
-                glyph: "settings"
-                tip: win.tr("tip.settings")
-                onClicked: settings.open()
+            // The panels, together in a floating toolbar.
+            Rectangle {
+                implicitWidth: tools.implicitWidth + 16
+                implicitHeight: 56
+                radius: 28
+                color: appTheme.surfaceContainerHigh
+
+                Row {
+                    id: tools
+                    anchors.centerIn: parent
+                    spacing: 2
+
+                    MIconButton {
+                        glyph: "album"
+                        tip: win.tr("tip.player")
+                        selected: win.playerOpen
+                        onClicked: win.playerMode = win.playerOpen ? "mini" : "page"
+                    }
+                    MIconButton {
+                        glyph: "lyrics"
+                        tip: win.tr("tip.lyrics")
+                        selected: win.lyricsOpen
+                        onClicked: win.lyricsOpen = !win.lyricsOpen
+                    }
+                    MIconButton {
+                        glyph: "queue"
+                        tip: win.tr("tip.queue")
+                        selected: win.queueOpen
+                        onClicked: win.queueOpen = !win.queueOpen
+                    }
+                    MIconButton {
+                        glyph: "mini"
+                        tip: win.tr("tip.miniPlayer")
+                        onClicked: win.enterMini()
+                    }
+                    MIconButton {
+                        glyph: "settings"
+                        tip: win.tr("tip.settings")
+                        onClicked: settings.open()
+                    }
+                }
             }
         }
 
@@ -579,8 +599,10 @@ ApplicationWindow {
 
             NavRail {
                 Layout.fillHeight: true
-                Layout.preferredWidth: 80
+                Layout.preferredWidth: implicitWidth
                 current: navVm.section
+                expanded: win.railExpanded
+                onExpandToggled: win.railChoice = !win.railExpanded
                 onChosen: (key) => {
                     win.playerMode = "mini"
                     navVm.goRoot(key)
@@ -597,7 +619,7 @@ ApplicationWindow {
                     id: stageCard
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: win.playerMode === "full" ? 0 : 28
+                    radius: win.playerMode === "full" ? 0 : 32
                     clip: true
                     color: win.playerMode === "full" ? "#000000" : appTheme.surface
 
@@ -770,7 +792,7 @@ ApplicationWindow {
 
         sourceComponent: LyricsFullscreen {
             vm: lyricsVm
-            playback: playback
+            playback: win.player
             theme: appTheme
             tint: win.lyricsTint
             onCloseRequested: win.lyricsFull = false
@@ -855,7 +877,7 @@ ApplicationWindow {
         z: 100
         width: Math.min(snackText.implicitWidth + 40 + (undoBtn.visible ? undoBtn.width : 0), parent.width - 48)
         height: 48
-        radius: 12
+        radius: 16
         color: appTheme.inverseSurface
         opacity: navVm.message.length > 0 ? 1 : 0
         visible: opacity > 0

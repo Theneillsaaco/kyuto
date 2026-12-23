@@ -139,7 +139,19 @@ QtObject {
     readonly property var easingEmphasizedDecelerate: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
     readonly property var easingEmphasizedAccelerate: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
 
-    // ---- type scale (Material 3 sizes, in pixels) ----
+    // ---- shape scale (Material 3 Expressive corner radii; "full" is height / 2) ----
+    readonly property int cornerExtraSmall: 4
+    readonly property int cornerSmall: 8
+    readonly property int cornerMedium: 12
+    readonly property int cornerLarge: 16
+    readonly property int cornerLargeIncreased: 20
+    readonly property int cornerExtraLarge: 28
+    readonly property int cornerExtraLargeIncreased: 32
+    readonly property int cornerExtraExtraLarge: 48
+
+    // ---- type scale (Material 3 sizes, in pixels). Emphasized text uses the same sizes, heavier. ----
+    readonly property int typeDisplaySmall: 36
+    readonly property int typeHeadlineMedium: 28
     readonly property int typeHeadlineSmall: 24
     readonly property int typeTitleLarge: 22
     readonly property int typeTitleMedium: 16

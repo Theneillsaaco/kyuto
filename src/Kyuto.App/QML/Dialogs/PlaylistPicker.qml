@@ -76,7 +76,7 @@ MDialog {
             rightPadding: 16
             verticalAlignment: TextInput.AlignVCenter
             background: Rectangle {
-                radius: 8
+                radius: 12
                 color: "transparent"
                 border.width: newName.activeFocus ? 2 : 1
                 border.color: newName.activeFocus ? dialog.theme.primary : dialog.theme.outline

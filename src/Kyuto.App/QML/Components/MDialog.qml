@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 
-// Material 3 basic dialog: surface container high, 28dp corners, 24dp padding, 32% scrim,
-// headline-small title. Put the content (and the action buttons) inside it as children;
+// Material 3 basic dialog: surface container high, 32dp corners, 24dp padding, 32% scrim,
+// emphasized headline-small title. Put the content (and the action buttons) inside it as children;
 // it scrolls when the window is too short for it.
 // Imports the Basic style explicitly so no system style can change it.
 Popup {
@@ -47,7 +47,7 @@ Popup {
 
     background: Rectangle {
         color: dialog.cSurface
-        radius: 28
+        radius: 32
     }
 
     contentItem: ColumnLayout {
@@ -59,6 +59,7 @@ Popup {
             text: dialog.title
             color: dialog.cOnSurface
             font.pixelSize: 24
+            font.weight: Font.DemiBold
             wrapMode: Text.Wrap
         }
 

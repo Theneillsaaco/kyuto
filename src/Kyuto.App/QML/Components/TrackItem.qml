@@ -125,7 +125,9 @@ Item {
         anchors.rightMargin: 8
         anchors.topMargin: 2
         anchors.bottomMargin: 2
-        radius: 16
+        // Expressive shape: squarer while pressed, rounder on the row that plays or is ticked.
+        radius: area.pressed ? 12 : row.current || row.picked ? 28 : area.containsMouse ? 20 : 12
+        Behavior on radius { Anim { type: Anim.FastSpatial } }
         color: row.current || row.picked ? row.cSecondaryContainer : "transparent"
         Behavior on color { ColorAnimation { duration: 200 } }
 
@@ -143,7 +145,7 @@ Item {
             anchors.rightMargin: 8
             anchors.topMargin: 2
             anchors.bottomMargin: 2
-            radius: 16
+            radius: parent.radius
             color: "transparent"
             border.width: 3
             border.color: row.cPrimary
@@ -206,7 +208,8 @@ Item {
             id: coverArt
             Layout.preferredWidth: 48
             Layout.preferredHeight: 48
-            radius: row.round ? 24 : 12
+            radius: row.round || row.current ? 24 : 12
+            Behavior on radius { Anim { type: Anim.DefaultSpatial } }
             source: row.artUrl
 
             // The current row: a scrim with dancing bars over the cover.

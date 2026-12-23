@@ -40,7 +40,7 @@ ColumnLayout {
         inputMethodHints: Qt.ImhDigitsOnly
         onAccepted: if (saveButton.enabled) saveButton.clicked()
         background: Rectangle {
-            radius: 8
+            radius: 12
             color: "transparent"
             border.width: idField.activeFocus ? 2 : 1
             border.color: idField.activeFocus ? root.theme.primary : root.theme.outline

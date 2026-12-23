@@ -64,7 +64,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: width
                 Layout.maximumHeight: root.height - 320
-                radius: 28
+                radius: 40
                 source: root.playback.currentArt
                 pixels: 544
             }
@@ -73,8 +73,8 @@ Rectangle {
                 Layout.topMargin: 8
                 text: root.playback.currentTitle
                 color: "#FFFFFF"
-                font.pixelSize: 24
-                font.weight: Font.DemiBold
+                font.pixelSize: 28
+                font.weight: Font.Bold
                 elide: Text.ElideRight
             }
             Label {
@@ -86,11 +86,12 @@ Rectangle {
                 elide: Text.ElideRight
             }
             RowLayout {
-                spacing: 4
+                spacing: 8
                 MIconButton {
+                    tonal: true
+                    containerSize: 56
                     glyph: "previous"
                     tip: root.tr("tip.previous")
-                    cOnSurfaceVariant: "#FFFFFF"
                     enabled: root.playback.canPrevious
                     onClicked: root.playback.previous()
                 }
@@ -98,13 +99,16 @@ Rectangle {
                     glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
                     tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
                     filled: true
-                    containerSize: 48
+                    containerSize: 72
+                    wide: 1.3
+                    square: root.playback.isLoaded && !root.playback.paused
                     onClicked: root.playback.toggle()
                 }
                 MIconButton {
+                    tonal: true
+                    containerSize: 56
                     glyph: "next"
                     tip: root.tr("tip.next")
-                    cOnSurfaceVariant: "#FFFFFF"
                     enabled: root.playback.canNext
                     onClicked: root.playback.next()
                 }

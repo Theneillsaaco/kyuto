@@ -71,7 +71,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: root.full ? 0 : 24
 
-        readonly property real textHeight: root.full ? 0 : 76
+        readonly property real textHeight: root.full ? 0 : 84
         readonly property real roomHeight: Math.max(0, height - textHeight)
 
         Rectangle {
@@ -80,7 +80,7 @@ Rectangle {
             y: root.full ? 0 : Math.max(0, (area.roomHeight - height) / 2)
             width: root.full ? area.width : root.video.showing ? Math.max(64, Math.min(area.width, area.roomHeight * 16 / 9)) : Math.min(area.width, area.roomHeight)
             height: root.full ? area.height : root.video.showing ? width * 9 / 16 : width
-            radius: root.full ? 0 : 28
+            radius: root.full ? 0 : 48
             clip: true
             color: root.full ? "#000000" : root.theme.surfaceContainerHighest
 
@@ -142,8 +142,8 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 text: root.playback.currentTitle
                 color: root.theme.inkSurface
-                font.pixelSize: 20
-                font.weight: Font.Medium
+                font.pixelSize: 24
+                font.weight: Font.Bold
                 elide: Text.ElideRight
             }
             Label {
@@ -221,9 +221,9 @@ Rectangle {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 12
-        width: buttons.implicitWidth + 8
-        height: 48
-        radius: 24
+        width: buttons.implicitWidth + 16
+        height: 56
+        radius: 28
         color: Qt.alpha(root.theme.surfaceContainer, 0.88)
         opacity: root.chromeShown ? 1 : 0
         enabled: root.chromeShown
@@ -232,7 +232,7 @@ Rectangle {
         Row {
             id: buttons
             anchors.centerIn: parent
-            spacing: 0
+            spacing: 4
             MIconButton {
                 visible: root.video.available
                 glyph: "video"

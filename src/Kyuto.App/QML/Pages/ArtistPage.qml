@@ -32,8 +32,8 @@ Item {
         Layout.leftMargin: 20
         Layout.topMargin: 12
         color: root.theme ? root.theme.inkSurface : "#1D1B20"
-        font.pixelSize: 20
-        font.weight: Font.Medium
+        font.pixelSize: 24
+        font.weight: Font.Bold
     }
 
     // A horizontal shelf of cards; it hides itself when its model is empty.
@@ -125,26 +125,31 @@ Item {
                         Layout.fillWidth: true
                         text: root.nav.artistName
                         color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                        font.pixelSize: 32
-                        font.weight: Font.Medium
+                        font.pixelSize: 40
+                        font.weight: Font.Bold
                         elide: Text.ElideRight
                     }
 
                     RowLayout {
                         spacing: 8
                         MButton {
+                            size: "m"
+                            glyph: "play"
                             text: root.tr("action.play")
                             enabled: songs.count > 0
                             onClicked: root.nav.playArtist(false)
                         }
                         MButton {
                             kind: "tonal"
+                            size: "m"
+                            glyph: "shuffle"
                             text: root.tr("action.shuffle")
                             enabled: songs.count > 0
                             onClicked: root.nav.playArtist(true)
                         }
                         MButton {
                             visible: root.nav.canFollowArtist
+                            size: "m"
                             kind: root.nav.artistSubscribed ? "outlined" : "tonal"
                             text: root.tr(root.nav.artistSubscribed ? "artist.following" : "artist.follow")
                             onClicked: root.nav.toggleFollowArtist()

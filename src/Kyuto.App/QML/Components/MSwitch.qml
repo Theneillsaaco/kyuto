@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Material 3 switch: 52x32 track, handle 16dp off / 24dp on / 28dp pressed, label on the left.
+// Material 3 Expressive switch: 52x32 track, handle 16dp off / 24dp on (with a check) / 28dp pressed, label on the left.
 // State layer: 40dp circle behind the handle, hover 8%, pressed 10%.
 // Imports the Basic style explicitly so no system style can change it.
 Switch {
@@ -78,8 +78,17 @@ Switch {
                     easing.bezierCurve: control.theme ? control.theme.easingEmphasizedDecelerate : [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
                 }
             }
-            Behavior on width { NumberAnimation { duration: 100 } }
-            Behavior on height { NumberAnimation { duration: 100 } }
+            Behavior on width { Anim { type: Anim.FastSpatial } }
+            Behavior on height { Anim { type: Anim.FastSpatial } }
+
+            Icon {
+                anchors.centerIn: parent
+                name: "check"
+                size: 16
+                tint: control.cPrimary
+                opacity: control.checked ? 1 : 0
+                Behavior on opacity { Anim { type: Anim.FastEffects } }
+            }
         }
     }
 }

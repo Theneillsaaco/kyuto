@@ -41,7 +41,7 @@ Rectangle {
     }
 
     color: docked ? Qt.alpha(theme.surfaceContainerHighest, 0.94) : theme.surfaceContainerHigh
-    radius: 28
+    radius: 32
 
     ColumnLayout {
         anchors.fill: parent
@@ -188,6 +188,8 @@ Rectangle {
                     onClicked: root.playback.toggleShuffle()
                 }
                 MIconButton {
+                    tonal: true
+                    wide: 1.2
                     glyph: "previous"
                     tip: root.tr("tip.previous")
                     enabled: root.playback.canPrevious
@@ -197,20 +199,25 @@ Rectangle {
                     glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
                     tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
                     filled: true
-                    containerSize: 48
+                    containerSize: 56
+                    wide: 1.4
+                    square: root.playback.isLoaded && !root.playback.paused
                     enabled: root.queue.count > 0
                     onClicked: root.playback.toggle()
 
                     // The track is loading or filling its cache.
                     CircularProgress {
                         anchors.centerIn: parent
-                        size: 58
+                        size: 48
+                        color: root.theme.inkPrimary
                         thickness: 3
                         visible: root.playback.buffering
                         z: 2
                     }
                 }
                 MIconButton {
+                    tonal: true
+                    wide: 1.2
                     glyph: "next"
                     tip: root.tr("tip.next")
                     enabled: root.playback.canNext

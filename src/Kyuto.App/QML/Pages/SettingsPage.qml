@@ -99,7 +99,7 @@ Rectangle {
         default property alias content: inner.data
 
         Layout.fillWidth: true
-        radius: 20
+        radius: 28
         color: root.theme.surfaceContainer
         implicitHeight: inner.implicitHeight + 32
 
@@ -114,8 +114,8 @@ Rectangle {
 
     component Heading: Label {
         color: root.theme.primary
-        font.pixelSize: 14
-        font.weight: Font.Medium
+        font.pixelSize: 16
+        font.weight: Font.Bold
     }
 
     component Note: Label {
@@ -157,6 +157,7 @@ Rectangle {
                         text: root.tr("settings.title")
                         color: root.theme.inkSurface
                         font.pixelSize: 24
+                        font.weight: Font.Bold
                     }
                 }
 
@@ -177,7 +178,8 @@ Rectangle {
                         onClicked: root.section = modelData.key
 
                         background: Rectangle {
-                            radius: 28
+                            radius: item.down ? 12 : item.active ? 28 : 16
+                            Behavior on radius { Anim { type: Anim.FastSpatial } }
                             color: item.active ? root.theme.secondaryContainer : "transparent"
 
                             Rectangle { // state layer
@@ -225,7 +227,8 @@ Rectangle {
                 y: 24
                 text: root.tr(root.sections[stack.currentIndex].label)
                 color: root.theme.inkSurface
-                font.pixelSize: 28
+                font.pixelSize: 36
+                font.weight: Font.Bold
             }
 
             StackLayout {
@@ -241,21 +244,11 @@ Rectangle {
                 Pane {
                     Card {
                         Heading { text: root.tr("settings.language") }
-                        Flow {
+                        MButtonGroup {
                             Layout.fillWidth: true
-                            spacing: 8
-                            Repeater {
-                                model: [
-                                    { key: "es", label: "language.es" },
-                                    { key: "en", label: "language.en" }
-                                ]
-                                MChip {
-                                    required property var modelData
-                                    text: root.tr(modelData.label)
-                                    selected: root.localeVm.language === modelData.key
-                                    onClicked: root.localeVm.chooseLanguage(modelData.key)
-                                }
-                            }
+                            options: ["es", "en"].map(key => ({ key: key, label: root.tr("language." + key) }))
+                            current: root.localeVm.language
+                            onChosen: (key) => root.localeVm.chooseLanguage(key)
                         }
                     }
                     Card {
@@ -272,22 +265,11 @@ Rectangle {
                     Card {
                         Heading { text: root.tr("settings.startup") }
                         Note { text: root.tr("settings.startupNote") }
-                        Flow {
+                        MButtonGroup {
                             Layout.fillWidth: true
-                            spacing: 8
-                            Repeater {
-                                model: [
-                                    { key: "continue", label: "startup.continue" },
-                                    { key: "fromStart", label: "startup.fromStart" },
-                                    { key: "none", label: "startup.none" }
-                                ]
-                                MChip {
-                                    required property var modelData
-                                    text: root.tr(modelData.label)
-                                    selected: root.vm.startup === modelData.key
-                                    onClicked: root.vm.chooseStartup(modelData.key)
-                                }
-                            }
+                            options: ["continue", "fromStart", "none"].map(key => ({ key: key, label: root.tr("startup." + key) }))
+                            current: root.vm.startup
+                            onChosen: (key) => root.vm.chooseStartup(key)
                         }
                     }
                 }
@@ -332,18 +314,11 @@ Rectangle {
                     Card {
                         Heading { text: root.tr("settings.cache") }
                         Note { text: root.tr("settings.cacheNote") }
-                        Flow {
+                        MButtonGroup {
                             Layout.fillWidth: true
-                            spacing: 8
-                            Repeater {
-                                model: [0, 10, 30, 100]
-                                MChip {
-                                    required property int modelData
-                                    text: modelData === 0 ? root.tr("cache.off") : root.tr("cache.songs").replace("{0}", modelData)
-                                    selected: root.vm.cacheLimit === modelData
-                                    onClicked: root.vm.chooseCacheLimit(modelData)
-                                }
-                            }
+                            options: [0, 10, 30, 100].map(n => ({ key: n, label: n === 0 ? root.tr("cache.off") : root.tr("cache.songs").replace("{0}", n) }))
+                            current: root.vm.cacheLimit
+                            onChosen: (key) => root.vm.chooseCacheLimit(key)
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -379,18 +354,11 @@ Rectangle {
                 Pane {
                     Card {
                         Heading { text: root.tr("lyrics.extra") }
-                        Flow {
+                        MButtonGroup {
                             Layout.fillWidth: true
-                            spacing: 8
-                            Repeater {
-                                model: ["off", "romaji", "translation", "both"]
-                                MChip {
-                                    required property string modelData
-                                    text: root.tr("lyrics.extra." + modelData)
-                                    selected: root.lyricsVm.extraMode === modelData
-                                    onClicked: root.lyricsVm.chooseExtra(modelData)
-                                }
-                            }
+                            options: ["off", "romaji", "translation", "both"].map(key => ({ key: key, label: root.tr("lyrics.extra." + key) }))
+                            current: root.lyricsVm.extraMode
+                            onChosen: (key) => root.lyricsVm.chooseExtra(key)
                         }
                         Note { text: root.tr("lyrics.extraNote") }
                     }

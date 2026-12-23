@@ -34,8 +34,8 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.tr("lyrics.title") + (root.vm.source.length > 0 ? " · " + root.vm.source : "")
                 color: root.theme ? root.theme.inkSurface : "#1D1B20"
-                font.pixelSize: 16
-                font.weight: Font.Medium
+                font.pixelSize: 20
+                font.weight: Font.Bold
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }

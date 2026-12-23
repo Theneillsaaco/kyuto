@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Material 3 common button (40dp tall, full shape, label-large 14sp / weight 500).
+// Material 3 Expressive button. size: "xs" 32dp | "s" 40dp (default) | "m" 56dp; glyph adds a leading icon.
 // State layers: hover 8%, focus 10%, pressed 10% of the content color.
-// Expressive motion: a pressed button squares off and shrinks a little along a spring, then settles back.
+// Round at rest; a pressed button morphs to a rounded square along a spring.
 // Imports the Basic style explicitly so no system style (Breeze, Oxygen...) can change it.
 // kind: "filled" | "tonal" | "outlined" | "text"
 Button {
@@ -12,6 +12,9 @@ Button {
     readonly property var theme: Window.window ? Window.window.theme : null
 
     property string kind: "filled"
+    property string size: "s"
+    property string glyph: ""
+    readonly property bool medium: size === "m"
     property color cPrimary: theme ? theme.primary : "#6750A4"
     property color cOnPrimary: theme ? theme.inkPrimary : "#FFFFFF"
     property color cSecondaryContainer: theme ? theme.secondaryContainer : "#E8DEF8"
@@ -26,28 +29,48 @@ Button {
     readonly property bool hasContainer: kind === "filled" || kind === "tonal"
 
     // The corner radius follows a spring: pill at rest, squarer while pressed.
-    property real shapeRadius: down ? 12 : height / 2
+    property real shapeRadius: down ? (medium ? 12 : 8) : height / 2
     Behavior on shapeRadius { Anim { type: Anim.FastSpatial } }
 
-    scale: down ? 0.97 : 1
-    Behavior on scale { Anim { type: Anim.FastSpatial } }
-
-    implicitHeight: 40
+    implicitHeight: medium ? 56 : size === "xs" ? 32 : 40
     implicitWidth: Math.max(64, contentItem.implicitWidth + leftPadding + rightPadding)
-    leftPadding: kind === "text" ? 12 : 24
+    leftPadding: medium ? 24 : kind === "text" || size === "xs" ? 12 : 16
     rightPadding: leftPadding
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
 
-    contentItem: Label {
-        text: control.text
-        font.pixelSize: 14
-        font.weight: Font.Medium
-        font.letterSpacing: 0.1
-        color: control.enabled ? control.content : Qt.alpha(control.cOnSurface, 0.38)
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+    contentItem: Item {
+        id: content
+        readonly property real iconRoom: control.glyph.length > 0 ? icon.size + (control.text.length > 0 ? row.spacing : 0) : 0
+
+        implicitWidth: iconRoom + Math.ceil(label.implicitWidth)
+        implicitHeight: row.implicitHeight
+
+        Row {
+            id: row
+            anchors.centerIn: parent
+            spacing: 8
+
+            Icon {
+                id: icon
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.glyph.length > 0
+                name: control.glyph
+                size: control.medium ? 24 : 20
+                tint: label.color
+            }
+            Label {
+                id: label
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(Math.ceil(implicitWidth), Math.max(0, content.width - content.iconRoom))
+                text: control.text
+                font.pixelSize: control.medium ? 16 : 14
+                font.weight: control.medium ? Font.DemiBold : Font.Medium
+                font.letterSpacing: 0.1
+                color: control.enabled ? control.content : Qt.alpha(control.cOnSurface, 0.38)
+                elide: Text.ElideRight
+            }
+        }
     }
 
     background: Rectangle {
