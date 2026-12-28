@@ -1,5 +1,10 @@
 [
   {
+    "pname": "FSharp.Core",
+    "version": "11.0.102",
+    "hash": "sha256-wIIjqdMr61KC6kNnaqhHX+XdRbkb1WN8Qbn58AVrbj8="
+  },
+  {
     "pname": "Microsoft.Data.Sqlite",
     "version": "11.0.1",
     "hash": "sha256-cGGubpO1+JzslXAkm0P54YvKXXZ7U9A/0wEQxiULvq0="
