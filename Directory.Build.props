@@ -8,6 +8,12 @@
         <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
     </PropertyGroup>
 
+    <!-- The SDK carries its own copy of FSharp.Core and only F# projects see it. Restored from there, the script that
+         writes deps.json takes it for a part of the SDK and leaves it out, and then the C# projects cannot find it. -->
+    <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.fsproj'">
+        <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
+    </PropertyGroup>
+
     <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
         <Features>$(Features);runtime-async=on</Features>
     </PropertyGroup>
