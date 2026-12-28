@@ -54,6 +54,26 @@
     <None Include="Fonts/*.ttf;Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Shaders are compiled on every build with qsb (Qt Shader Tools). -->
+  <PropertyGroup>
+    <Qsb Condition="'$(Qsb)' == '' and '$(QtDir)' != ''">$(QtDir)/bin/qsb</Qsb>
+    <Qsb Condition="'$(Qsb)' == ''">qsb</Qsb>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Shader Include="QML/**/*.frag" />
+  </ItemGroup>
+
+  <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" Inputs="@(Shader)"
+          Outputs="@(Shader->'$(IntermediateOutputPath)shaders/%(RecursiveDir)%(Filename).frag.qsb')">
+    <MakeDir Directories="$(IntermediateOutputPath)shaders/%(Shader.RecursiveDir)" />
+    <Exec Command="&quot;$(Qsb)&quot; --qt6 -o &quot;$(IntermediateOutputPath)shaders/%(Shader.RecursiveDir)%(Shader.Filename).frag.qsb&quot; &quot;%(Shader.Identity)&quot;" />
+    <ItemGroup>
+      <None Include="@(Shader->'$(IntermediateOutputPath)shaders/%(RecursiveDir)%(Filename).frag.qsb')"
+            Link="QML/%(RecursiveDir)%(Filename).frag.qsb" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="FSharp.Core" Version="11.0.102" />
   </ItemGroup>

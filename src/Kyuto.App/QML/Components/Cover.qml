@@ -26,6 +26,19 @@ Item {
         color: root.theme ? root.theme.surfaceContainerHighest : "#E6E0E9"
     }
 
+    // No cover at all: a dithered cookie. Not while one is loading, and not on thumbnails (it would be noise).
+    Loader {
+        anchors.centerIn: parent
+        width: Math.min(root.width, root.height) * 0.8
+        height: width
+        active: root.theme !== null && root.width >= 96 && (root.source === "" || img.status === Image.Error)
+        sourceComponent: Dither {
+            form: Dither.Cookie
+            colorA: root.theme.primaryContainer
+            colorB: Qt.tint(root.theme.primaryContainer, Qt.alpha(root.theme.primary, 0.35))
+        }
+    }
+
     Icon {
         anchors.centerIn: parent
         name: root.icon

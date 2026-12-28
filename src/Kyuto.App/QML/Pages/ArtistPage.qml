@@ -146,15 +146,13 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: MScrollBar {}
 
-        Rectangle { // the wash: the primary container fading into the page
+        Dither { // the wash: the primary container fading into the page
             width: flick.width
             height: 240
             z: -1
             visible: root.nav.artistName !== ""
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: root.theme ? Qt.tint(root.theme.surface, Qt.alpha(root.theme.primaryContainer, 0.6)) : "#E8DEF8" }
-                GradientStop { position: 1.0; color: root.theme ? root.theme.surface : "#FDF7FF" }
-            }
+            colorA: root.theme ? root.theme.primaryContainer : "#E8DEF8"
+            colorB: root.theme ? root.theme.surface : "#FDF7FF"
         }
 
         ColumnLayout {
