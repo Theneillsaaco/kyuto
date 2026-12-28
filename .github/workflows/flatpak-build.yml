@@ -3,6 +3,8 @@ name: Flatpak build (test only)
 # Only checks that the Flatpak builds and starts to exist. Nothing is uploaded: no artifact, no release.
 on:
   workflow_dispatch:
+  push:
+    branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
     paths:
