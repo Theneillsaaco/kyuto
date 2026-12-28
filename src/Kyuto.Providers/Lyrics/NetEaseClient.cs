@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Kyuto.Core;
 using Kyuto.Core.Contracts;
 using Kyuto.Core.Domain;
 using Kyuto.Core.Lyrics;
@@ -41,13 +42,18 @@ public sealed class NetEaseClient : ILyricsSource, IRomajiSource, IDisposable
             _memo.Clear();
 
         var task = _memo.GetOrAdd(key, _ => LookupAsync(track));
-        _ = task.ContinueWith(_ => _memo.TryRemove(key, out _), TaskContinuationOptions.OnlyOnFaulted);
+        if (task.IsFaulted) // it failed the last time: forget it and ask again
+        {
+            _memo.TryRemove(KeyValuePair.Create(key, task));
+            task = _memo.GetOrAdd(key, _ => LookupAsync(track));
+        }
+
         return task;
     }
 
     private async Task<Entry?> LookupAsync(Track track)
     {
-        var artist = (track.Artists is { Length: > 0 } list ? list[0] : track.Artist ?? "").Trim();
+        var artist = LyricTitle.mainArtist(track);
         var title = LyricTitle.shorten(track.Title ?? "");
 
         if (title.Length == 0)
@@ -90,8 +96,9 @@ public sealed class NetEaseClient : ILyricsSource, IRomajiSource, IDisposable
             if (name.Length == 0 || !(name.Contains(wantTitle) || wantTitle.Contains(name)))
                 continue;
 
-            var knownDuration = track.DurationSeconds > 0 && song.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number;
-            var gap = knownDuration ? Math.Abs(Number(song, "duration") / 1000 - track.DurationSeconds) : 0;
+            var milliseconds = Number(song, "duration");
+            var knownDuration = track.DurationSeconds > 0 && milliseconds > 0;
+            var gap = knownDuration ? Math.Abs(milliseconds / 1000 - track.DurationSeconds) : 0;
 
             if (gap > DurationTolerance)
                 continue;
@@ -139,7 +146,7 @@ public sealed class NetEaseClient : ILyricsSource, IRomajiSource, IDisposable
 
     public NetEaseClient()
     {
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd(LrclibClient.UserAgent);
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
         _http.DefaultRequestHeaders.Referrer = new Uri("https://music.163.com/");
         _http.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", "appver=2.0.2");
     }

@@ -20,12 +20,17 @@ internal sealed class SafeSettings(PlayerDatabase? db)
         }
     }
 
+    /// <summary>A switch, stored as "1" or "0"; <paramref name="fallback"/> when it was never touched.</summary>
+    public bool Get(string key, bool fallback) => Get(key) switch { "1" => true, "0" => false, _ => fallback };
+
     public void Set(string key, string value)
     {
         try { db?.SetSetting(key, value); }
         catch (Exception ex) { Log.Warn("settings", "save " + key, ex); }
     }
-    
+
+    public void Set(string key, bool on) => Set(key, on ? "1" : "0");
+
     public void Remove(string key)
     {
         try { db?.RemoveSetting(key); }

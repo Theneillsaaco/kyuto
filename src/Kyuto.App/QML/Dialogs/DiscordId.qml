@@ -25,26 +25,12 @@ ColumnLayout {
         wrapMode: Text.Wrap
     }
 
-    TextField {
+    MTextField {
         id: idField
         Layout.fillWidth: true
-        implicitHeight: 48
         placeholderText: root.tr("discord.idPlaceholder")
-        placeholderTextColor: root.theme.inkSurfaceVariant
-        color: root.theme.inkSurface
-        font.pixelSize: 14
-        selectByMouse: true
-        leftPadding: 16
-        rightPadding: 16
-        verticalAlignment: TextInput.AlignVCenter
         inputMethodHints: Qt.ImhDigitsOnly
         onAccepted: if (saveButton.enabled) saveButton.clicked()
-        background: Rectangle {
-            radius: 12
-            color: "transparent"
-            border.width: idField.activeFocus ? 2 : 1
-            border.color: idField.activeFocus ? root.theme.primary : root.theme.outline
-        }
     }
 
     RowLayout {

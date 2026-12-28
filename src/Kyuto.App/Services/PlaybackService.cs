@@ -61,24 +61,25 @@ internal sealed partial class PlaybackService
     }
 
     /// <summary>Adds a track at the end of the queue.</summary>
-    public void AddFrom(IReadOnlyList<Track> tracks, int index)
-    {
-        if (index < 0 || index >= tracks.Count)
-            return;
-
-        var wasEmpty = PlayQueue.count(_queue) == 0;
-        _queue = PlayQueue.add([tracks[index]], _queue);
-        AfterAdd(wasEmpty);
-    }
+    public void AddFrom(IReadOnlyList<Track> tracks, int index) => AddOne(tracks, index, next: false);
 
     /// <summary>Adds a track right after the one that plays now.</summary>
-    public void PlayNextFrom(IReadOnlyList<Track> tracks, int index)
+    public void PlayNextFrom(IReadOnlyList<Track> tracks, int index) => AddOne(tracks, index, next: true);
+
+    private void AddOne(IReadOnlyList<Track> tracks, int index, bool next)
     {
-        if (index < 0 || index >= tracks.Count)
+        if (index >= 0 && index < tracks.Count)
+            AddMany([tracks[index]], next);
+    }
+
+    /// <summary>Adds several songs at once: at the end of the queue, or right after the one that plays now.</summary>
+    public void AddMany(IReadOnlyList<Track> tracks, bool next)
+    {
+        if (tracks.Count == 0)
             return;
 
-        var wasEmpty = PlayQueue.count(_queue) == 0;
-        _queue = PlayQueue.addNext([tracks[index]], _queue);
+        var wasEmpty = QueueCount == 0;
+        _queue = next ? PlayQueue.addNext(tracks, _queue) : PlayQueue.add(tracks, _queue);
         AfterAdd(wasEmpty);
     }
 
@@ -120,7 +121,7 @@ internal sealed partial class PlaybackService
     /// <summary>Takes an entry out of the queue. Removing the playing one goes on with the next.</summary>
     public void RemoveQueueItem(int position)
     {
-        if (position < 0 || position >= PlayQueue.count(_queue))
+        if (position < 0 || position >= QueueCount)
             return;
 
         var wasCurrent = position == _queue.Position;
@@ -138,7 +139,7 @@ internal sealed partial class PlaybackService
     /// <summary>Empties the queue and stops.</summary>
     public void ClearQueue()
     {
-        if (PlayQueue.count(_queue) == 0)
+        if (QueueCount == 0)
             return;
 
         _radioIds.Clear();
@@ -153,8 +154,8 @@ internal sealed partial class PlaybackService
     private void AfterRemovingCurrent(int position)
     {
         _restoreSeek = 0;
-        var current = PlayQueue.current(_queue);
-        var nothingFollows = PlayQueue.count(_queue) == 0 || position >= PlayQueue.count(_queue);
+        var current = CurrentTrack;
+        var nothingFollows = position >= QueueCount;
 
         if (current is null)
         {
@@ -164,7 +165,7 @@ internal sealed partial class PlaybackService
         else if (nothingFollows)
         {
             StopPlayback();
-            SetCurrent(current.Value);
+            SetCurrent(current);
         }
         else if (IsLoaded)
         {
@@ -172,7 +173,7 @@ internal sealed partial class PlaybackService
         }
         else
         {
-            SetCurrent(current.Value); // restored and paused: just show the track that took its place
+            SetCurrent(current); // restored and paused: just show the track that took its place
             Position = 0;
         }
     }
@@ -215,7 +216,12 @@ internal sealed partial class PlaybackService
         if (!IsLoaded)
         {
             // Finished or failed: play the current queue entry again.
-            if (PlayQueue.currentIndex(_queue) >= 0) { PlayCurrent(); Poll(); }
+            if (CurrentTrack is not null)
+            {
+                PlayCurrent();
+                Poll();
+            }
+
             return;
         }
 
@@ -289,7 +295,7 @@ internal sealed partial class PlaybackService
     /// </summary>
     public void SwapAudio(string? videoId)
     {
-        if (!IsLoaded || _awaitingId is not null || videoId == _audioOverride || PlayQueue.current(_queue) is not { } current)
+        if (!IsLoaded || _awaitingId is not null || videoId == _audioOverride || CurrentTrack is not { } current)
             return;
 
         var wasPaused = Paused;
@@ -300,7 +306,7 @@ internal sealed partial class PlaybackService
         _queuedNextId = null; // loading replaces mpv's whole playlist
         _status.Text = Loading;
 
-        _engine.Load(SourceFor(current.Value), []);
+        _engine.Load(SourceFor(current), []);
         _engine.SetVolume(Volume);
         _engine.SetPaused(wasPaused);
         AfterQueueEdit();
@@ -323,14 +329,12 @@ internal sealed partial class PlaybackService
     /// <summary>Loads the queue's current track into mpv. Never calls Poll (it may run inside Poll).</summary>
     private void PlayCurrent()
     {
-        var cur = PlayQueue.current(_queue);
-        if (cur == null)
+        if (CurrentTrack is not { } t)
         {
             PersistQueue();
             return;
         }
 
-        var t = cur.Value;
         SetCurrent(t);
         _sawActive = false;
         IsLoaded = true;
@@ -366,7 +370,7 @@ internal sealed partial class PlaybackService
 
     /// <summary>What mpv loads for a track: its own source, or the video id whose audio replaces it.</summary>
     private string SourceFor(Track t) =>
-        _audioOverride is { } video ? "https://music.youtube.com/watch?v=" + video : TrackSource.SourceOf(t);
+        _audioOverride is { } video ? TrackSource.WatchUrl(video) : TrackSource.SourceOf(t);
 
     private void SetCurrent(Track t)
     {

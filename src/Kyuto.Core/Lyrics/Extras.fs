@@ -10,7 +10,7 @@ module LyricsExtras =
     /// For every line, the text of the extra line that starts closest to it; "" when there is none within the
     /// tolerance or when it is the same text (a line that is already in latin letters).
     /// The candidates are sorted once and each line finds its neighbours by binary search: O((n + m) log m)
-    /// instead of scanning every candidate for every line. On a tie the earlier candidate wins.    let pair (lines: LyricLine[]) (extra: LyricLine[]) : string[] =
+    /// instead of scanning every candidate for every line. On a tie the earlier candidate wins.
     let pair (lines: LyricLine[]) (extra: LyricLine[]) : string[] =
         let candidates =
             extra

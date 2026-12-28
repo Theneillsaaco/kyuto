@@ -86,13 +86,11 @@ internal sealed partial class PlaybackService
         if (_awaitingId is not { } id)
             return;
 
-        if (PlayQueue.current(_queue) is not { } current || current.Value.Id != id)
+        if (CurrentTrack is not { } t || t.Id != id)
         {
             _awaitingId = null; // the user moved on
             return;
         }
-
-        var t = current.Value;
 
         if (TryLoadNow(t))
         {
@@ -134,19 +132,16 @@ internal sealed partial class PlaybackService
             return;
 
         if (_cache?.Get(track.Id) is { } file)
-        {
             _engine.QueueNext(file, []);
-            _queuedNextId = track.Id;
-        }
         else if (_prefetch.TryGet(track.Id) is { } stream)
-        {
             _engine.QueueNext(stream.Url, stream.Headers);
-            _queuedNextId = track.Id;
-        }
         else
         {
             ClearQueuedNext();
+            return;
         }
+
+        _queuedNextId = track.Id;
     }
 
     private void ClearQueuedNext()

@@ -151,7 +151,7 @@ internal sealed class AccountService(IAccountProvider? provider, PlayerDatabase 
     /// </summary>
     public void ReportPlayback(string id)
     {
-        if (provider is null || id.Length != 11 || TrackSource.IsDirect(id) || !SignedIn) return;
+        if (provider is null || !TrackSource.IsVideoId(id) || !SignedIn) return;
 
         _ = Task.Run(async () =>
         {
@@ -271,6 +271,6 @@ internal sealed class AccountService(IAccountProvider? provider, PlayerDatabase 
     }
 
     // Never log the cookie: only our own messages and exception texts, which do not contain it.
-    private static void Log(string message, Exception e) => 
+    private static void Log(string message, Exception e) =>
         Core.Log.Warn("account", message, e);
 }

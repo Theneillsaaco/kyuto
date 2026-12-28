@@ -15,7 +15,7 @@ internal sealed partial class PlaybackService
         _account?.ReportPlayback(t.Id);
         ApplyGain();
         Announce(t);
-        
+
         if (_tracker.Listen is { IsSome: true } listen)
             _scrobble?.NowPlaying(listen.Value);
     }
@@ -37,7 +37,7 @@ internal sealed partial class PlaybackService
         }
         catch (Exception ex)
         {
-            Log.Warn("playback", " history: ", ex);
+            Log.Warn("playback", "history", ex);
         }
         _scrobble?.Submit(due.Value);
     }

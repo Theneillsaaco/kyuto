@@ -16,24 +16,6 @@ ColumnLayout {
 
     spacing: 8
 
-    component Field: TextField {
-        Layout.fillWidth: true
-        implicitHeight: 48
-        placeholderTextColor: root.theme.inkSurfaceVariant
-        color: root.theme.inkSurface
-        font.pixelSize: 14
-        selectByMouse: true
-        leftPadding: 16
-        rightPadding: 16
-        verticalAlignment: TextInput.AlignVCenter
-        background: Rectangle {
-            radius: 12
-            color: "transparent"
-            border.width: parent.activeFocus ? 2 : 1
-            border.color: parent.activeFocus ? root.theme.primary : root.theme.outline
-        }
-    }
-
     Label {
         Layout.fillWidth: true
         text: root.tr("lastfm.keysHelp")
@@ -42,12 +24,14 @@ ColumnLayout {
         wrapMode: Text.Wrap
     }
 
-    Field {
+    MTextField {
+        Layout.fillWidth: true
         id: keyField
         placeholderText: root.tr("lastfm.apiKey")
     }
 
-    Field {
+    MTextField {
+        Layout.fillWidth: true
         id: secretField
         placeholderText: root.tr("lastfm.secret")
         echoMode: TextInput.Password

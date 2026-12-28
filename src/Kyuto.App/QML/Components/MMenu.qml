@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 
 // Material 3 Expressive menu: surface container low, 16dp corners, soft shadow. Put MMenuItem children inside it.
 // Declare it inside the item it belongs to (the theme is found through that item's window).
@@ -26,21 +27,13 @@ Menu {
         radius: 16
         color: menu.theme ? menu.theme.surfaceContainerLow : "#F8F2FA"
 
-        Rectangle { // shadow, two translucent layers
-            x: -1; y: 2; z: -1
-            width: parent.width + 2
-            height: parent.height + 1
-            radius: 17
-            color: "#000000"
-            opacity: 0.10
-        }
-        Rectangle {
-            x: 3; y: 6; z: -1
-            width: parent.width - 6
-            height: parent.height
-            radius: 16
-            color: "#000000"
-            opacity: 0.06
+        RectangularShadow {
+            anchors.fill: parent
+            z: -1
+            offset.y: 4
+            radius: parent.radius
+            blur: 16
+            color: Qt.rgba(0, 0, 0, 0.22)
         }
     }
 }

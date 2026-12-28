@@ -31,7 +31,7 @@ internal sealed class ThemeService : IDisposable
         _accent = Appearance.normalizeAccent(settings.Get(Appearance.accentKey));
         _variant = Appearance.normalizeVariant(settings.Get(Appearance.variantKey));
         _contrast = Appearance.normalizeContrast(settings.Get(Appearance.contrastKey));
-        _dynamic = settings.Get(DynamicKey) == "1";
+        _dynamic = settings.Get(DynamicKey, fallback: false);
         FollowSystem();
         Snapshot = Build();
     }
@@ -76,7 +76,7 @@ internal sealed class ThemeService : IDisposable
     public void ChooseDynamic(bool on)
     {
         _dynamic = on;
-        _settings.Set(DynamicKey, on ? "1" : "0");
+        _settings.Set(DynamicKey, on);
         Rebuild();
     }
 

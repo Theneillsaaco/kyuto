@@ -6,6 +6,7 @@ open System.IO
 open System.Net.Http
 open System.Text.Json
 open System.Threading.Tasks
+open Kyuto.Core
 open Kyuto.Core.Contracts
 open Kyuto.Core.Domain
 open Kyuto.Core.Localization
@@ -63,7 +64,7 @@ module private Wire =
 type LastFmClient(credentials: LastFmCredentials) =
     let http =
         let client = new HttpClient(Timeout = TimeSpan.FromSeconds 20.0)
-        client.DefaultRequestHeaders.UserAgent.ParseAdd "Kyuto/0.2"
+        client.DefaultRequestHeaders.UserAgent.ParseAdd AppInfo.UserAgent
         client
 
     /// One signed POST. Returns the parsed reply, or raises LastFmException for an error reply.

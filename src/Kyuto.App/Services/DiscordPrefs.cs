@@ -23,7 +23,7 @@ internal sealed class DiscordPrefs
     public DiscordPrefs(SafeSettings settings)
     {
         _settings = settings;
-        Enabled = settings.Get(EnabledKey) != "0";
+        Enabled = settings.Get(EnabledKey, fallback: true);
 
         var defaults = Presence.defaults;
         Options = new PresenceOptions(
@@ -50,28 +50,17 @@ internal sealed class DiscordPrefs
     public void SaveEnabled(bool on)
     {
         Enabled = on;
-        _settings.Set(EnabledKey, on ? "1" : "0");
+        _settings.Set(EnabledKey, on);
     }
 
     /// <summary>One of: title, artist, album, cover, progress, button, paused. Anything else is ignored.</summary>
     public void SaveOption(string name, bool on)
     {
-        if (KeyOf(name) is not { } key)
+        if (Presence.withPart(name, on, Options) is not { IsSome: true } changed)
             return;
 
-        var o = Options;
-        Options = name switch
-        {
-            "title" => new PresenceOptions(on, o.ShowArtist, o.ShowAlbum, o.ShowCover, o.ShowProgress, o.ShowButton, o.KeepWhenPaused),
-            "artist" => new PresenceOptions(o.ShowTitle, on, o.ShowAlbum, o.ShowCover, o.ShowProgress, o.ShowButton, o.KeepWhenPaused),
-            "album" => new PresenceOptions(o.ShowTitle, o.ShowArtist, on, o.ShowCover, o.ShowProgress, o.ShowButton, o.KeepWhenPaused),
-            "cover" => new PresenceOptions(o.ShowTitle, o.ShowArtist, o.ShowAlbum, on, o.ShowProgress, o.ShowButton, o.KeepWhenPaused),
-            "progress" => new PresenceOptions(o.ShowTitle, o.ShowArtist, o.ShowAlbum, o.ShowCover, on, o.ShowButton, o.KeepWhenPaused),
-            "button" => new PresenceOptions(o.ShowTitle, o.ShowArtist, o.ShowAlbum, o.ShowCover, o.ShowProgress, on, o.KeepWhenPaused),
-            _ => new PresenceOptions(o.ShowTitle, o.ShowArtist, o.ShowAlbum, o.ShowCover, o.ShowProgress, o.ShowButton, on)
-        };
-
-        _settings.Set(key, on ? "1" : "0");
+        Options = changed.Value;
+        _settings.Set(PartKey(name), on);
     }
 
     /// <summary>Keeps an Application ID pasted in settings. False (nothing saved) when it does not look like one.</summary>
@@ -89,23 +78,14 @@ internal sealed class DiscordPrefs
     /// <summary>A Discord Application ID is a snowflake: 17 to 20 digits.</summary>
     public static bool IsValid(string? id) => id is { Length: >= 17 and <= 20 } && id.All(char.IsAsciiDigit);
 
-    private static string? KeyOf(string name) => name switch
-    {
-        "title" or "artist" or "album" or "cover" or "progress" or "button" or "paused" => "discord." + name,
-        _ => null
-    };
+    private static string PartKey(string name) => "discord." + name;
 
-    private bool On(string name, bool fallback) => _settings.Get("discord." + name) switch
-    {
-        "1" => true,
-        "0" => false,
-        _ => fallback
-    };
+    private bool On(string name, bool fallback) => _settings.Get(PartKey(name), fallback);
 
     /// <summary>The environment first (so a packager can set it), then what was pasted in settings, then the built-in one.</summary>
     private string Resolve()
     {
-        foreach (var candidate in new[] { Environment.GetEnvironmentVariable(EnvName), _settings.Get(ClientIdKey), DefaultClientId })
+        foreach (var candidate in (string?[])[Environment.GetEnvironmentVariable(EnvName), _settings.Get(ClientIdKey), DefaultClientId])
             if (candidate?.Trim() is { } id && IsValid(id))
                 return id;
 

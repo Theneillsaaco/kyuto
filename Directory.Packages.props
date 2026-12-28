@@ -1,0 +1,15 @@
+<Project>
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageVersion Include="FSharp.Core" Version="11.0.102" />
+        <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+        <PackageVersion Include="QtGroup.Qt.Bridge.CSharp.linux-x64" Version="0.5.1" />
+        <PackageVersion Include="Tmds.DBus.Generator" Version="0.95.3" />
+        <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
+        <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+        <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    </ItemGroup>
+</Project>

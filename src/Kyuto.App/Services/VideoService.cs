@@ -1,4 +1,3 @@
-using System.Globalization;
 using Kyuto.Core;
 using Kyuto.Core.Contracts;
 using Kyuto.Core.Domain;
@@ -29,8 +28,7 @@ internal sealed class VideoService(
 
     private readonly Lock _gate = new();
     private readonly Dictionary<string, VideoInfo> _info = [];
-    private readonly Dictionary<string, VideoStream> _streams = [];
-    private readonly List<string> _streamOrder = []; // oldest first
+    private readonly RecentCache<string, VideoStream> _streams = new(MaxStreams);
     private readonly HashSet<string> _inflight = [];
     private HashSet<string> _warm = [];
     private readonly Dictionary<string, long> _failedAt = [];
@@ -65,7 +63,7 @@ internal sealed class VideoService(
             lock (_gate)
             {
                 var plan = _info.TryGetValue(_trackId, out var info) ? Video.plan(info) : Video.none;
-                VideoStream? stream = plan.Available && _streams.TryGetValue(plan.VideoId, out var found) && Video.isFresh(Now(), found) ? found : null;
+                var stream = plan.Available ? FreshStream(plan.VideoId) : null;
                 var error = _errors.GetValueOrDefault("i:" + _trackId) ?? (plan.Available ? _errors.GetValueOrDefault("s:" + plan.VideoId) : null) ?? "";
                 return new VideoSnapshot(_trackId, _info.ContainsKey(_trackId), plan, stream, error, _version);
             }
@@ -100,9 +98,7 @@ internal sealed class VideoService(
                 return;
 
             videoId = plan.VideoId;
-            if (_streams.TryGetValue(videoId, out var cached) && Video.isFresh(Now(), cached))
-                return;
-            if (!StartAllowed("s:" + videoId))
+            if (FreshStream(videoId) is not null || !StartAllowed("s:" + videoId))
                 return;
         }
 
@@ -128,14 +124,13 @@ internal sealed class VideoService(
             WarmStream(id);
         }
     }
-    
+
     /// <summary>The player could not play this stream (expired, refused): drop it and leave it alone for a while.</summary>
     public void ReportFailure(string videoId, string message)
     {
         lock (_gate)
         {
             _streams.Remove(videoId);
-            _streamOrder.Remove(videoId);
             _failedAt["s:" + videoId] = Now();
             _errors["s:" + videoId] = message;
             _version++;
@@ -158,7 +153,7 @@ internal sealed class VideoService(
         EnsureInfo(id);
         EnsureStream();
     }
-    
+
     /// <summary>Starts the stream of this track's video when it is a wanted official video and it is not here yet.</summary>
     private void WarmStream(string id)
     {
@@ -166,7 +161,7 @@ internal sealed class VideoService(
             return;
 
         string videoId;
-        
+
         lock (_gate)
         {
             if (!_warm.Contains(id) || !_info.TryGetValue(id, out var info))
@@ -175,9 +170,7 @@ internal sealed class VideoService(
                 return;
 
             videoId = plan.VideoId;
-            if(_streams.TryGetValue(videoId, out var cached) && Video.isFresh(Now(), cached))
-                return;
-            if (!StartAllowed("s:" + videoId))
+            if (FreshStream(videoId) is not null || !StartAllowed("s:" + videoId))
                 return;
         }
 
@@ -197,6 +190,10 @@ internal sealed class VideoService(
 
         _ = Task.Run(() => FetchInfoAsync(id));
     }
+
+    /// <summary>The stream of a video while it can still be used. Call under the lock.</summary>
+    private VideoStream? FreshStream(string videoId) =>
+        _streams.TryGet(videoId, out var stream) && Video.isFresh(Now(), stream) ? stream : null;
 
     /// <summary>True (and marks the request as running) when nothing is running for it and it did not just fail. Call under the lock.</summary>
     private bool StartAllowed(string key)
@@ -225,7 +222,7 @@ internal sealed class VideoService(
                 _info[id] = info;
                 Finish("i:" + id, null);
             }
-            
+
             WarmStream(id); // the info arrived: if it is an official video that is wanted, fetch its stream now
         }
         catch (Exception ex)
@@ -243,16 +240,7 @@ internal sealed class VideoService(
 
             lock (_gate)
             {
-                _streams[videoId] = stream;
-                _streamOrder.Remove(videoId);
-                _streamOrder.Add(videoId);
-
-                while (_streamOrder.Count > MaxStreams)
-                {
-                    _streams.Remove(_streamOrder[0]);
-                    _streamOrder.RemoveAt(0);
-                }
-
+                _streams.Set(videoId, stream);
                 Finish("s:" + videoId, null);
             }
         }

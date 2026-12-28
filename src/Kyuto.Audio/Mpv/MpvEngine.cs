@@ -11,12 +11,12 @@ namespace Kyuto.Audio.Mpv;
 /// libmpv through P/Invoke (see <see cref="Native"/>). Audio only, no window, no config files.
 /// The playlist never holds more than two entries: the current track and, when one is queued, the next.
 /// </summary>
-public class MpvEngine : IAudioEngine
+public sealed class MpvEngine : IAudioEngine
 {
     public void Load(string source, string[] headers)
     {
         SetPaused(true);
-        Command(LoadArgs("replace", source, headers));
+        Load("replace", source, headers);
         _loadedId = EntryId(0);
         _queuedId = 0;
     }
@@ -24,7 +24,7 @@ public class MpvEngine : IAudioEngine
     public void QueueNext(string source, string[] headers)
     {
         Command("playlist-clear"); // keeps only the entry that is playing
-        Command(LoadArgs("append", source, headers));
+        Load("append", source, headers);
         _queuedId = EntryId(1);
     }
 
@@ -90,7 +90,7 @@ public class MpvEngine : IAudioEngine
                 }
                 else if (end.Reason == 4) // MPV_END_FILE_REASON_ERROR
                 {
-                    var id = end.PlaylistEntyId;
+                    var id = end.PlaylistEntryId;
                     if (_queuedId != 0 && id == _queuedId)
                     {
                         _nextFailed = true; // the current track plays on
@@ -135,29 +135,20 @@ public class MpvEngine : IAudioEngine
     private bool GetFlag(string name) =>
         mpv_get_property(_h, name, FormatFlag, out int v) >= 0 && v != 0;
     
-    private int Command(params string[] args)
+    private void Command(params ReadOnlySpan<string> args)
     {
-        var ptrs = new IntPtr[args.Length + 1]; // null-terminated
-        try
-        {
-            for (var i = 0; i < args.Length; i++)
-                ptrs[i] = Marshal.StringToCoTaskMemUTF8(args[i]);
-
-            return mpv_command(_h, ptrs);
-        }
-        finally
-        {
-            foreach (var p in ptrs)
-                if (p != IntPtr.Zero) 
-                    Marshal.FreeCoTaskMem(p);
-        }
+        var rc = mpv_command(_h, [.. args, null]); // null-terminated
+        if (rc < 0)
+            Log.Debug("mpv", $"{args[0]}: {Describe(rc)}");
     }
 
     /// <summary>loadfile with per-file options only when there are headers (the index argument needs mpv 0.38+).</summary>
-    private static string[] LoadArgs(string flag, string source, string[] headers)
+    private void Load(string flag, string source, string[] headers)
     {
-        var options = FileOptions(headers);
-        return options.Length == 0 ? ["loadfile", source, flag] : ["loadfile", source, flag, "-1", options];
+        if (FileOptions(headers) is { Length: > 0 } options)
+            Command("loadfile", source, flag, "-1", options);
+        else
+            Command("loadfile", source, flag);
     }
     
     /// <summary>
@@ -193,7 +184,7 @@ public class MpvEngine : IAudioEngine
     private static string Describe(int code) => Marshal.PtrToStringUTF8(mpv_error_string(code)) ?? $"error {code}";
     
     private long EntryId(int index) =>
-        long.TryParse(Get($"playlist/{index}/id"), out var  id) ? id : 0;
+        long.TryParse(Get($"playlist/{index}/id"), out var id) ? id : 0;
 
     #region Fields
 

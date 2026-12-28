@@ -14,7 +14,6 @@ Item {
     property int pixels: 96
     property string icon: "music"
     property bool cookie: false // a dithered cookie when there is no cover; for one big cover, not for lists
-    property color backdrop: "transparent" // kept so existing callers still compile; no longer used
 
     readonly property real r: Math.max(0, Math.min(radius, width / 2, height / 2))
 

@@ -125,6 +125,19 @@ Rectangle {
         wrapMode: Text.Wrap
     }
 
+    // A switch that shows a setting (on) and asks for the change instead of keeping its own state.
+    component Toggle: MSwitch {
+        id: toggle
+
+        property bool on: false
+
+        signal chosen(bool on)
+
+        Layout.fillWidth: true
+        onToggled: chosen(checked)
+        Binding { target: toggle; property: "checked"; value: toggle.on }
+    }
+
     // ---- layout ----
 
     RowLayout {
@@ -253,12 +266,10 @@ Rectangle {
                     }
                     Card {
                         Heading { text: root.tr("settings.window") }
-                        MSwitch {
-                            id: trayDockSwitch
-                            Layout.fillWidth: true
+                        Toggle {
                             text: root.tr("settings.closeToTray")
-                            onToggled: root.vm.chooseCloseToTray(checked)
-                            Binding { target: trayDockSwitch; property: "checked"; value: root.vm.closeToTray }
+                            on: root.vm.closeToTray
+                            onChosen: (on) => root.vm.chooseCloseToTray(on)
                         }
                         Note { text: root.tr("settings.closeToTrayNote") }
                     }
@@ -289,26 +300,20 @@ Rectangle {
                 Pane {
                     Card {
                         Heading { text: root.tr("settings.playback") }
-                        MSwitch {
-                            id: autoPlaySwitch
-                            Layout.fillWidth: true
+                        Toggle {
                             text: root.tr("settings.autoplay")
-                            onToggled: root.vm.chooseAutoPlay(checked)
-                            Binding { target: autoPlaySwitch; property: "checked"; value: root.vm.autoPlay }
+                            on: root.vm.autoPlay
+                            onChosen: (on) => root.vm.chooseAutoPlay(on)
                         }
-                        MSwitch {
-                            id: normalizeSwitch
-                            Layout.fillWidth: true
+                        Toggle {
                             text: root.tr("settings.normalize")
-                            onToggled: root.vm.chooseNormalizeVolume(checked)
-                            Binding { target: normalizeSwitch; property: "checked"; value: root.vm.normalizeVolume }
+                            on: root.vm.normalizeVolume
+                            onChosen: (on) => root.vm.chooseNormalizeVolume(on)
                         }
-                        MSwitch {
-                            id: notifySwitch
-                            Layout.fillWidth: true
+                        Toggle {
                             text: root.tr("settings.notifications")
-                            onToggled: root.vm.chooseNotifications(checked)
-                            Binding { target: notifySwitch; property: "checked"; value: root.vm.notifications }
+                            on: root.vm.notifications
+                            onChosen: (on) => root.vm.chooseNotifications(on)
                         }
                     }
                     Card {
@@ -340,12 +345,10 @@ Rectangle {
                     }
                     Card {
                         Heading { text: root.tr("settings.video") }
-                        MSwitch {
-                            id: autoVideo
-                            Layout.fillWidth: true
+                        Toggle {
                             text: root.tr("settings.videoAuto")
-                            onToggled: root.videoVm.chooseAuto(checked)
-                            Binding { target: autoVideo; property: "checked"; value: root.videoVm.autoShow }
+                            on: root.videoVm.autoShow
+                            onChosen: (on) => root.videoVm.chooseAuto(on)
                         }
                     }
                 }
@@ -486,13 +489,11 @@ Rectangle {
                             font.pixelSize: 12
                         }
 
-                        MSwitch {
-                            id: sendSwitch
-                            Layout.fillWidth: true
+                        Toggle {
                             visible: root.vm.scrobbleState === "signedIn"
                             text: root.tr("lastfm.send")
-                            onToggled: root.vm.enableScrobbling(checked)
-                            Binding { target: sendSwitch; property: "checked"; value: root.vm.scrobbleEnabled }
+                            on: root.vm.scrobbleEnabled
+                            onChosen: (on) => root.vm.enableScrobbling(on)
                         }
 
                         RowLayout {
@@ -545,12 +546,10 @@ Rectangle {
                             wrapMode: Text.Wrap
                         }
 
-                        MSwitch {
-                            id: discordSwitch
-                            Layout.fillWidth: true
+                        Toggle {
                             text: root.tr("discord.enable")
-                            onToggled: root.vm.chooseDiscordEnabled(checked)
-                            Binding { target: discordSwitch; property: "checked"; value: root.vm.discordEnabled }
+                            on: root.vm.discordEnabled
+                            onChosen: (on) => root.vm.chooseDiscordEnabled(on)
                         }
                         Note { text: root.tr("discord.note") }
 
@@ -565,61 +564,19 @@ Rectangle {
                             visible: root.vm.discordEnabled
                             text: root.tr("discord.show")
                         }
-                        MSwitch {
-                            id: discordTitle
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.title")
-                            onToggled: root.vm.chooseDiscordOption("title", checked)
-                            Binding { target: discordTitle; property: "checked"; value: root.vm.discordTitle }
-                        }
-                        MSwitch {
-                            id: discordArtist
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.artist")
-                            onToggled: root.vm.chooseDiscordOption("artist", checked)
-                            Binding { target: discordArtist; property: "checked"; value: root.vm.discordArtist }
-                        }
-                        MSwitch {
-                            id: discordAlbum
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.album")
-                            onToggled: root.vm.chooseDiscordOption("album", checked)
-                            Binding { target: discordAlbum; property: "checked"; value: root.vm.discordAlbum }
-                        }
-                        MSwitch {
-                            id: discordCover
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.cover")
-                            onToggled: root.vm.chooseDiscordOption("cover", checked)
-                            Binding { target: discordCover; property: "checked"; value: root.vm.discordCover }
-                        }
-                        MSwitch {
-                            id: discordProgress
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.progress")
-                            onToggled: root.vm.chooseDiscordOption("progress", checked)
-                            Binding { target: discordProgress; property: "checked"; value: root.vm.discordProgress }
-                        }
-                        MSwitch {
-                            id: discordButton
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.button")
-                            onToggled: root.vm.chooseDiscordOption("button", checked)
-                            Binding { target: discordButton; property: "checked"; value: root.vm.discordButton }
-                        }
-                        MSwitch {
-                            id: discordPaused
-                            Layout.fillWidth: true
-                            visible: root.vm.discordEnabled
-                            text: root.tr("discord.show.paused")
-                            onToggled: root.vm.chooseDiscordOption("paused", checked)
-                            Binding { target: discordPaused; property: "checked"; value: root.vm.discordPaused }
+                        Repeater {
+                            // Names, not values: a model that changed with every click would build the switches again.
+                            model: ["Title", "Artist", "Album", "Cover", "Progress", "Button", "Paused"]
+
+                            Toggle {
+                                required property string modelData
+                                readonly property string part: modelData.toLowerCase()
+
+                                visible: root.vm.discordEnabled
+                                text: root.tr("discord.show." + part)
+                                on: root.vm["discord" + modelData]
+                                onChosen: (on) => root.vm.chooseDiscordOption(part, on)
+                            }
                         }
                         Note {
                             visible: root.vm.discordEnabled

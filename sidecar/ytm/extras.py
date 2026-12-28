@@ -18,43 +18,37 @@ import re
 import sys
 import threading
 import time
-from ytm_util import clock as _clock
+
+from ytm_util import VIDEO_ID, check, clock, limit_of, video_id
 
 try:
     _libc = ctypes.CDLL("libc.so.6")
 except OSError:
     _libc = None
 
-VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 PLAYLIST_ID = re.compile(r"[A-Za-z0-9_-]{2,64}")
 CHANNEL_ID = re.compile(r"[A-Za-z0-9_-]{2,100}")
 LIKED = "LM"
 LIGHT_ARGS = {"youtube": {"player_client": ["visionos"], "skip": ["hls", "dash"]}}
 
-# las que se estaban precargando. Lo usa también la reserva de YoutubeDL de abajo, así que hay como máximo 3 instancias.
+# The song that plays and two that are being resolved ahead. It is also how many YoutubeDL there are of each format.
 RESOLVE_SLOTS = 3
-# Cada tantas resoluciones se fuerza una pasada del recolector de basura de Python (yt-dlp deja ciclos de objetos).
+# Every so many resolves Python's garbage collector is forced to run (yt-dlp leaves cycles of objects behind).
 COLLECT_EVERY = 25
 
-def _trim():
-    if _libc is not None:
-        try:
-            _libc.malloc_trim(0)
-        except Exception:
-            pass
 
-def _check(value, pattern, what):
-    value = str(value or "")
-    if not pattern.fullmatch(value):
-        raise ValueError("Invalid " + what)
-    return value
+def _trim():
+    """Gives the memory malloc keeps back to the system (glibc only)."""
+    if _libc is not None:
+        with contextlib.suppress(Exception):
+            _libc.malloc_trim(0)
 
 
 def build(server):
     slow_resolve = server.METHODS["resolve"]
 
-    # guarda el JavaScript del reproductor de YouTube y sus cachés. Ahora hay una reserva de, como mucho, RESOLVE_SLOTS
-    # instancias que se prestan y se devuelven, y el semáforo de server.py se sustituye por uno del mismo tamaño.
+    # A YoutubeDL is expensive: it keeps the JavaScript of YouTube's player and its caches. At most RESOLVE_SLOTS of
+    # each format are made; they are lent and given back, and the semaphore of server.py is replaced by one that size.
     server._resolving = threading.BoundedSemaphore(RESOLVE_SLOTS)
     pools = {}
     made = {}
@@ -96,7 +90,7 @@ def build(server):
 
     @contextlib.contextmanager
     def lease(fmt=None):
-        """Presta una instancia de YoutubeDL con las cookies de la sesión; el formato se fija al crearla."""
+        """Lends a YoutubeDL with the cookies of the session; the format is fixed when it is made."""
         fmt = fmt or server.AUDIO_FORMAT
         ydl = checkout(fmt)
         try:
@@ -125,30 +119,18 @@ def build(server):
         return next((f for f in parts if f.get("url") and f.get("acodec") not in (None, "none")), None)
 
     def resolve(params):
-        video = str(params.get("id", ""))
-        if not server.VIDEO_ID.fullmatch(video):
-            raise ValueError("Invalid YouTube video ID")
+        video = video_id(params)
         try:
-            with server._resolving:
-                with lease() as ydl:
-                    ydl.cookiejar.clear()  # resolve is anonymous: with cookies yt-dlp drops visionos and finds no formats
-                    ydl.params["extractor_args"] = LIGHT_ARGS
-                    info = ydl.extract_info("https://music.youtube.com/watch?v=" + video, download=False)
+            with server._resolving, lease() as ydl:
+                ydl.cookiejar.clear()  # resolve is anonymous: with cookies yt-dlp drops visionos and finds no formats
+                ydl.params["extractor_args"] = LIGHT_ARGS
+                info = ydl.extract_info("https://music.youtube.com/watch?v=" + video, download=False)
             server._remember_stats(video, info)
             collect()
             chosen = pick(info)
             if chosen is None:
                 raise ValueError("No playable stream")
-            url = chosen["url"]
-            headers = chosen.get("http_headers") or info.get("http_headers") or {}
-            lines = [f"{k}: {v}" for k, v in headers.items()
-                     if k.lower() != "cookie" and "\n" not in f"{k}{v}"]
-            return {
-                "url": url,
-                "headers": lines,
-                "expires_at": server._expires_at(url),
-                "duration": info.get("duration") or 0,
-            }
+            return server.audio_reply(info, chosen, chosen["url"])
         except Exception as exc:
             print("resolve: the light client failed (" + (str(exc) or type(exc).__name__)[:120] + "), using the full set",
                   file=sys.stderr)
@@ -158,7 +140,7 @@ def build(server):
 
     def report_playback(params):
         """Tells YouTube Music the account started playing a track: what its recommendations are made from."""
-        video = _check(params.get("id"), VIDEO_ID, "YouTube video ID")
+        video = video_id(params)
 
         def run(client):
             client.add_history_item(client.get_song(video))
@@ -168,7 +150,7 @@ def build(server):
 
     def loudness(params):
         """How loud YouTube measured the track, in dB: {found, db}. Only a signed-in session gets it."""
-        video = _check(params.get("id"), VIDEO_ID, "YouTube video ID")
+        video = video_id(params)
 
         def run(client):
             return client._send_request("player", {
@@ -189,8 +171,8 @@ def build(server):
 
     def radio(params):
         """What plays after a track: the songs of its radio, without the track itself."""
-        video = _check(params.get("id"), VIDEO_ID, "YouTube video ID")
-        limit = min(max(int(params.get("limit", 25)), 1), 50)
+        video = video_id(params)
+        limit = limit_of(params, 25, 50)
         found = server.api().get_watch_playlist(videoId=video, radio=True, limit=limit)
         out = []
         for raw in (found or {}).get("tracks") or []:
@@ -202,7 +184,7 @@ def build(server):
             if not mapped or mapped["kind"] != "song":
                 continue
             if not mapped["seconds"]:  # watch playlists give "length": "3:21"
-                mapped["seconds"] = _clock(raw.get("length") or raw.get("duration"))
+                mapped["seconds"] = clock(raw.get("length") or raw.get("duration"))
             out.append(mapped)
         return out
 
@@ -213,14 +195,14 @@ def build(server):
         if not title:
             raise ValueError("Falta el nombre de la lista")
         video = str(params.get("videoId") or "")
-        ids = [_check(video, VIDEO_ID, "YouTube video ID")] if video else None
+        ids = [check(video, VIDEO_ID, "YouTube video ID")] if video else None
         made_id = server.signed_in(lambda c: c.create_playlist(title[:150], "", video_ids=ids), retry=False)
         if not isinstance(made_id, str):  # an error comes back as the whole reply
             raise ValueError("YouTube Music no creó la lista")
         return {"id": made_id}
 
     def delete_playlist(params):
-        pid = _check(params.get("id"), PLAYLIST_ID, "playlist ID")
+        pid = check(params.get("id"), PLAYLIST_ID, "playlist ID")
         if pid == LIKED:
             raise ValueError("Esa lista no se puede eliminar")
         done = server.signed_in(lambda c: c.delete_playlist(pid))
@@ -229,8 +211,8 @@ def build(server):
         return True
 
     def playlist_add(params):
-        pid = _check(params.get("playlistId"), PLAYLIST_ID, "playlist ID")
-        video = _check(params.get("videoId"), VIDEO_ID, "YouTube video ID")
+        pid = check(params.get("playlistId"), PLAYLIST_ID, "playlist ID")
+        video = check(params.get("videoId"), VIDEO_ID, "YouTube video ID")
         if pid == LIKED:
             raise ValueError("Usa Me gusta para esa lista")
         done = server.signed_in(lambda c: c.add_playlist_items(pid, [video], duplicates=False))
@@ -240,7 +222,7 @@ def build(server):
         return True
 
     def follow(params):
-        channel = _check(params.get("channelId"), CHANNEL_ID, "channel ID")
+        channel = check(params.get("channelId"), CHANNEL_ID, "channel ID")
         on = bool(params.get("on"))
         server.signed_in(lambda c: c.subscribe_artists([channel]) if on else c.unsubscribe_artists([channel]))
         return True

@@ -2,13 +2,14 @@ using System.Text.Json;
 using Kyuto.Core.Contracts;
 using Kyuto.Core.Domain;
 using Kyuto.Core.Localization;
+using static Kyuto.Providers.JsonRead;
 using static Kyuto.Providers.YoutubeMusic.TrackMapper;
 
 namespace Kyuto.Providers.YoutubeMusic;
 
 // The browsing half of the provider (home, album, artist, typed search...). YtSidecarProvider is partial so this
 // lives next to the feature and shares its process and its saved cookie.
-public partial class YtSidecarProvider : IBrowseProvider
+public sealed partial class YtSidecarProvider : IBrowseProvider
 {
     /// <summary>Home shelves: personalized when a session is saved, generic otherwise (or when Google rejects it).</summary>
     public async Task<Shelf[]> Home()
@@ -37,8 +38,13 @@ public partial class YtSidecarProvider : IBrowseProvider
     public async Task<TrackCollection> Album(string id) =>
         ToCollection(await CallAsync("album", new { id }, SidecarProtocol.ResolveTimeout));
 
-    public async Task<TrackCollection> Collection(string id) =>
-        ToCollection(await CallAsync("collection", new { id }, SidecarProtocol.ResolveTimeout));
+    /// <summary>A playlist or a mix. How many songs it has goes after the author, in the language of the interface.</summary>
+    public async Task<TrackCollection> Collection(string id)
+    {
+        var page = ToCollection(await CallAsync("collection", new { id }, SidecarProtocol.ResolveTimeout));
+        return new TrackCollection(page.Id, page.Title, Join(page.Subtitle, SongCount(page.Tracks.Length)),
+            page.ArtUrl, page.ArtistId, page.Tracks);
+    }
 
     public async Task<ArtistPage> Artist(string id)
     {
@@ -55,7 +61,7 @@ public partial class YtSidecarProvider : IBrowseProvider
             ReadEntities(r.GetProperty("singles")),
             ReadEntities(r.GetProperty("related")),
             Text(r, "channelId"),
-            r.TryGetProperty("subscribed", out var subscribed) && subscribed.ValueKind == JsonValueKind.True,
+            IsTrue(r, "subscribed"),
             [.. r.GetProperty("videos").EnumerateArray().Select(ToTrack)],
             Text(r, "videosId"),
             r.GetProperty("plays").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? ""),
@@ -98,11 +104,8 @@ public partial class YtSidecarProvider : IBrowseProvider
     public async Task<TrackStats> Stats(string id)
     {
         var r = await CallAsync("stats", new { id }, SidecarProtocol.ResolveTimeout);
-        return new TrackStats(Count(r, "views"), Count(r, "likes"));
+        return new TrackStats(Whole(r, "views"), Whole(r, "likes"));
     }
-
-    private static long Count(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
 
     public async Task<TrackLinks> Links(string trackId)
     {
@@ -132,28 +135,32 @@ public partial class YtSidecarProvider : IBrowseProvider
         if (e.TryGetProperty("track", out _))
             return null;
 
-        EntityKind kind;
-        switch (Text(e, "type"))
+        EntityKind? known = Text(e, "type") switch
         {
-            case "album": kind = EntityKind.Album; break;
-            case "artist": kind = EntityKind.Artist; break;
-            case "playlist": kind = EntityKind.Playlist; break;
-            default: return null;
-        }
+            "album" => EntityKind.Album,
+            "artist" => EntityKind.Artist,
+            "playlist" => EntityKind.Playlist,
+            _ => null
+        };
 
-        var id = Text(e, "id");
-        if (id.Length == 0)
+        if (known is not { } kind || Text(e, "id") is not { Length: > 0 } id)
             return null;
 
         var extra = Text(e, "monthly") is { Length: > 0 } monthly ? I18n.tf("artist.monthly", [monthly])
             : Text(e, "subscribers") is { Length: > 0 } subs ? I18n.tf("entity.subscribers", [subs])
-            : JsonRead.Number(e, "count") is var count and > 0 ? I18n.tf("playlist.songs.many", [(int)count])
-            : "";
-        var subtitle = Text(e, "subtitle");
-        if (extra.Length > 0)
-            subtitle = subtitle.Length > 0 ? subtitle + " · " + extra : extra;
+            : SongCount((int)Whole(e, "count"));
 
         var title = Text(e, "title");
-        return new Entity(kind, id, title.Length > 0 ? title : I18n.t("entity.untitled"), subtitle, Text(e, "art"));
+        return new Entity(kind, id, title.Length > 0 ? title : I18n.t("entity.untitled"), Join(Text(e, "subtitle"), extra), Text(e, "art"));
     }
+
+    private static string SongCount(int count) => count switch
+    {
+        <= 0 => "",
+        1 => I18n.t("playlist.songs.one"),
+        _ => I18n.tf("playlist.songs.many", [count])
+    };
+
+    private static string Join(string left, string right) =>
+        left.Length > 0 && right.Length > 0 ? left + " · " + right : left + right;
 }

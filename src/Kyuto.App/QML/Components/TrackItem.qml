@@ -32,7 +32,6 @@ Item {
     property bool picked: false
     /// A horizontal drag onto the queue (or the playback bar) adds the song. Off where the list scrolls sideways.
     property bool dragToQueue: true
-    property color backdrop: theme ? theme.surfaceContainer : "#F2ECF4"
     property color cPrimary: theme ? theme.primary : "#6750A4"
     property color cOnSurface: theme ? theme.inkSurface : "#1D1B20"
     property color cOnSurfaceVariant: theme ? theme.inkSurfaceVariant : "#49454F"
@@ -49,7 +48,7 @@ Item {
         return videoId !== "" && w && w.canLikeId ? w.canLikeId(videoId) : false
     }
     property bool liked: false
-    
+
     signal activated()
     signal addRequested()
     signal playNextRequested()
@@ -118,7 +117,7 @@ Item {
             event.accepted = true
         }
     }
-    
+
     Rectangle {
         anchors.fill: parent
         anchors.leftMargin: 8
@@ -141,10 +140,6 @@ Item {
 
         Rectangle { // focus ring
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            anchors.topMargin: 2
-            anchors.bottomMargin: 2
             radius: parent.radius
             color: "transparent"
             border.width: 3

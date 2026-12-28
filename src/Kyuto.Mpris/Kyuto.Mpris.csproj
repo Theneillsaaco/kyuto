@@ -1,24 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Tmds.DBus.Generator" PrivateAssets="all" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
 
-    <ItemGroup>
-      <PackageReference Include="FSharp.Core" Version="11.0.102" />
-      <PackageReference Include="Tmds.DBus.Generator" Version="0.95.3" PrivateAssets="all" />
-      <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
-    </ItemGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="dbus/org.mpris.MediaPlayer2.xml" Namespace="Mpris.DBus" DBusGeneratorMode="Handler" />
+    <AdditionalFiles Include="dbus/org.mpris.MediaPlayer2.Player.xml" Namespace="Mpris.DBus" DBusGeneratorMode="Handler" />
+  </ItemGroup>
 
-    <ItemGroup>
-        <AdditionalFiles Include="dbus/org.mpris.MediaPlayer2.xml" Namespace="Mpris.DBus" DBusGeneratorMode="Handler" />
-        <AdditionalFiles Include="dbus/org.mpris.MediaPlayer2.Player.xml" Namespace="Mpris.DBus" DBusGeneratorMode="Handler" />
-    </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Kyuto.Core\Kyuto.Core.fsproj" />
+  </ItemGroup>
 
-    <ItemGroup>
-      <ProjectReference Include="..\Kyuto.Core\Kyuto.Core.fsproj" />
-    </ItemGroup>
-    
 </Project>

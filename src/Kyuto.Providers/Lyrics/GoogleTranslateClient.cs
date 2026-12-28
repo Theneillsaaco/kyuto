@@ -11,7 +11,7 @@ namespace Kyuto.Providers.Lyrics;
 public sealed class GoogleTranslateClient : ILineTranslator, IDisposable
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
-    
+
     public async Task<string[]> Translate(string[] lines, string language)
     {
         var result = new string[lines.Length];
@@ -53,11 +53,11 @@ public sealed class GoogleTranslateClient : ILineTranslator, IDisposable
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 
-        var text2 = new StringBuilder();
+        var translated = new StringBuilder();
         foreach (var segment in doc.RootElement[0].EnumerateArray())
             if (segment.ValueKind == JsonValueKind.Array && segment.GetArrayLength() > 0 && segment[0].ValueKind == JsonValueKind.String)
-                text2.Append(segment[0].GetString());
+                translated.Append(segment[0].GetString());
 
-        return text2.ToString();
+        return translated.ToString();
     }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Kyuto.Core;
 using Kyuto.Core.Contracts;
 using Kyuto.Core.Domain;
 using Kyuto.Core.Lyrics;
@@ -15,7 +16,6 @@ namespace Kyuto.Providers.Lyrics;
 /// </summary>
 public sealed class LrclibClient : ILyricsSource, IDisposable
 {
-    public const string UserAgent = "Kyuto/0.3 (https://github.com/Theneillsaaco)";
     private const string Api = "https://lrclib.net/api/";
     private const double DurationTolerance = 2.0;
 
@@ -28,14 +28,14 @@ public sealed class LrclibClient : ILyricsSource, IDisposable
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
         if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
     }
 
     public string Name => "LRCLIB";
 
     public async Task<LyricsResult> Find(Track track)
     {
-        var artist = (track.Artists is { Length: > 0 } list ? list[0] : track.Artist ?? "").Trim();
+        var artist = LyricTitle.mainArtist(track);
         var title = (track.Title ?? "").Trim();
         var album = track.Album ?? "";
         if (artist.Length == 0 || title.Length == 0)

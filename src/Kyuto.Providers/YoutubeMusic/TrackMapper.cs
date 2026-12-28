@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kyuto.Core.Domain;
+using static Kyuto.Providers.JsonRead;
 
 namespace Kyuto.Providers.YoutubeMusic;
 
@@ -17,13 +18,8 @@ internal static class TrackMapper
             artist,
             artists.Length > 0 ? artists : artist.Length > 0 ? [artist] : [],
             Text(e, "album"),
-            JsonRead.Number(e, "seconds"),
+            Number(e, "seconds"),
             Text(e, "art"),
             Text(e, "kind") == "video" ? TrackKind.Video : TrackKind.Song);
     }
-
-    // Kept so the provider files can keep their `using static TrackMapper`.
-    public static string[] Strings(JsonElement e, string name) => JsonRead.Strings(e, name);
-
-    public static string Text(JsonElement e, string name) => JsonRead.Text(e, name);
 }

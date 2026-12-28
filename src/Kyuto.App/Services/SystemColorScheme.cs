@@ -14,7 +14,7 @@ namespace Kyuto.App.Services;
 /// seconds instead. Qt's own styleHints.colorScheme is not used because this project's Qt deploy leaves out the
 /// platform theme plugins that feed it. Nothing here raises events: <see cref="IsDark"/> is read from the UI poll.
 /// </summary>
-public class SystemColorScheme : IDisposable
+internal sealed partial class SystemColorScheme : IDisposable
 {
     /// <summary>Starts watching in the background. Safe to call again.</summary>
     public void Start()
@@ -99,28 +99,27 @@ public class SystemColorScheme : IDisposable
 
     private static async Task<int> ReadAsync(CancellationToken token)
     {
-        foreach (var method in new[] { "ReadOne", "Read" }) // Read is what portals older than version 2 have
+        foreach (var method in (string[])["ReadOne", "Read"]) // Read is what portals older than version 2 have
         {
             // busctl first, then gdbus (the one a Flatpak has)
-            string[][] attempts =
+            (string Tool, string[] Args)[] attempts =
             [
-                ["--user", "call", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
-                    "org.freedesktop.portal.Settings", method, "ss", "org.freedesktop.appearance", "color-scheme"],
-                ["call", "--session", "--dest", "org.freedesktop.portal.Desktop",
+                ("busctl", ["--user", "call", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                    "org.freedesktop.portal.Settings", method, "ss", "org.freedesktop.appearance", "color-scheme"]),
+                ("gdbus", ["call", "--session", "--dest", "org.freedesktop.portal.Desktop",
                     "--object-path", "/org/freedesktop/portal/desktop",
                     "--method", "org.freedesktop.portal.Settings." + method,
-                    "org.freedesktop.appearance", "color-scheme"]
+                    "org.freedesktop.appearance", "color-scheme"])
             ];
-            string[] tools = ["busctl", "gdbus"];
- 
-            for (var i = 0; i < tools.Length; i++)
-                if (await RunAsync(tools[i], attempts[i], token) is { } output && ParsePortal(output) is var state and not 0)
+
+            foreach (var (tool, args) in attempts)
+                if (await RunAsync(tool, args, token) is { } output && ParsePortal(output) is var state and not 0)
                     return state;
         }
- 
+
         if (await RunAsync("gsettings", ["get", "org.gnome.desktop.interface", "color-scheme"], token) is { } text)
             return ParseGsettings(text);
- 
+
         return 0;
     }
 
@@ -133,7 +132,7 @@ public class SystemColorScheme : IDisposable
             return;
         }
         catch (Win32Exception) { /* busctl is not installed: try gdbus */ }
- 
+
         try
         {
             await MonitorWithAsync("gdbus", ["monitor", "--session", "--dest", "org.freedesktop.portal.Desktop"], token);
@@ -144,15 +143,12 @@ public class SystemColorScheme : IDisposable
     /// <summary>Runs one monitor command until it ends. Throws Win32Exception when the program is not installed.</summary>
     private async Task MonitorWithAsync(string file, string[] args, CancellationToken token)
     {
-        var info = new ProcessStartInfo(file)
+        var info = new ProcessStartInfo(file, args)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        
-        foreach (var arg in args)
-            info.ArgumentList.Add(arg);
 
         Process? process = null;
         try
@@ -160,12 +156,12 @@ public class SystemColorScheme : IDisposable
             process = Process.Start(info);
             if (process is null)
                 return;
-            
+
             using var registration = token.Register(() => { try { process.Kill(true); } catch { /* already gone */ } });
-            
+
             _ = process.StandardError.ReadToEndAsync(token); // drained so it cannot block
-            
-            while (await process.StandardOutput.ReadLineAsync(token) is { } line) 
+
+            while (await process.StandardOutput.ReadLineAsync(token) is { } line)
                 if (line.Contains("color-scheme", StringComparison.Ordinal))
                     await RefreshAsync(token);
         }
@@ -175,21 +171,22 @@ public class SystemColorScheme : IDisposable
             process?.Dispose();
         }
     }
-    
+
     /// <summary>Standard output of a finished command, or null when it is missing, fails or takes too long.</summary>
     private static async Task<string?> RunAsync(string file, string[] args, CancellationToken token)
     {
         var result = await ProcessTool.RunAsync(file, args, input: null, timeout: ToolTimeout, ct: token);
         return result is { ExitCode: 0 } r ? r.Output : null;
     }
-    
+
     #region Fields
 
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
-    
+
     // busctl: "v u 1"   gdbus: "(<uint32 1>,)" or "(<<uint32 1>>,)"
-    private static readonly Regex PortalValue = new(@"(?:\bu|uint32)\s+(\d+)", RegexOptions.Compiled);
+    [GeneratedRegex(@"(?:\bu|uint32)\s+(\d+)")]
+    private static partial Regex PortalValue { get; }
 
     private const string Match =
         "type='signal',sender='org.freedesktop.portal.Desktop',interface='org.freedesktop.portal.Settings',member='SettingChanged'";

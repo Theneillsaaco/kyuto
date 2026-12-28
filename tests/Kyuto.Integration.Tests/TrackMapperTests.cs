@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kyuto.Providers;
 using Kyuto.Providers.YoutubeMusic;
 
 namespace Kyuto.Integration.Tests;
@@ -50,7 +51,7 @@ public class TrackMapperTests
     [Fact]
     public void Strings_skips_empty_and_non_string_entries()
     {
-        var found = TrackMapper.Strings(Json("""{"a":["x","",1,null,"y"]}"""), "a");
+        var found = JsonRead.Strings(Json("""{"a":["x","",1,null,"y"]}"""), "a");
  
         Assert.Equal(["x", "y"], found);
     }
@@ -58,7 +59,7 @@ public class TrackMapperTests
     [Fact]
     public void Text_ignores_values_of_the_wrong_type()
     {
-        Assert.Equal("", TrackMapper.Text(Json("""{"a":5}"""), "a"));
-        Assert.Equal("", TrackMapper.Text(Json("""{"a":null}"""), "a"));
+        Assert.Equal("", JsonRead.Text(Json("""{"a":5}"""), "a"));
+        Assert.Equal("", JsonRead.Text(Json("""{"a":null}"""), "a"));
     }
 }

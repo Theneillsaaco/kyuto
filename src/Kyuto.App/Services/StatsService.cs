@@ -5,11 +5,11 @@ namespace Kyuto.App.Services;
 /// <summary>Views and likes of the tracks, looked up in the background and kept in memory. A failed lookup waits a minute.</summary>
 internal sealed class StatsService(IBrowseProvider? source)
 {
-    private readonly LookupCache<string, TrackStats>? _cache = source is null 
-        ? null 
+    private readonly LookupCache<string, TrackStats>? _cache = source is null
+        ? null
         : new LookupCache<string, TrackStats>(
             source.Stats, "stats", TimeSpan.FromSeconds(60), 200,
-            id => id.Length == 11 && !TrackSource.IsDirect(id));
+            TrackSource.IsVideoId);
 
     /// <summary>The numbers of a track, null while they are not known.</summary>
     public TrackStats? TryGet(string id) =>

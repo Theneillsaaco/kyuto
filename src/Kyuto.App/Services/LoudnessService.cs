@@ -8,7 +8,7 @@ namespace Kyuto.App.Services;
 /// </summary>
 internal sealed class LoudnessService(IAccountProvider? source, Func<bool> signedIn)
 {
-    private readonly LookupCache<string, double>? _cache = source is null 
+    private readonly LookupCache<string, double>? _cache = source is null
         ? null
         : new LookupCache<string, double>(
             async id =>
@@ -17,7 +17,7 @@ internal sealed class LoudnessService(IAccountProvider? source, Func<bool> signe
                 return level == 0.0 ? double.NaN : level; // NaN: YouTube has no number for it
             },
             "loudness", TimeSpan.FromSeconds(120), 500,
-            id => id.Length == 11 && !TrackSource.IsDirect(id));
+            TrackSource.IsVideoId);
 
     /// <summary>Goes up when an answer lands.</summary>
     public int Version => _cache?.Version ?? 0;

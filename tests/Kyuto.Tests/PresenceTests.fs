@@ -131,3 +131,14 @@ let ``another song or another text is not the same card`` () =
 
     let timeless = built { all with ShowProgress = false } input
     Assert.False(Presence.similar a timeless)
+
+[<Fact>]
+let ``changing a part changes only that part`` () =
+    Assert.Equal(ValueSome { Presence.defaults with ShowAlbum = false }, Presence.withPart "album" false Presence.defaults)
+    Assert.Equal(ValueNone, Presence.withPart "nonsense" false Presence.defaults)
+
+[<Fact>]
+let ``a link or a file never shows its address`` () =
+    let shown = Presence.shown true 60.0 { song with Id = "/home/me/a.mp3"; Title = "/home/me/a.mp3" }
+    Assert.Equal("", shown.Title)
+    Assert.Equal(60.0, shown.DurationSeconds)

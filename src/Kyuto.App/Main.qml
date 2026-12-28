@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
-import QtQuick.Window
 import "../QML/Components"
 import "../QML/Pages"
 import "../QML/Dialogs"
@@ -96,11 +95,11 @@ ApplicationWindow {
     function canLikeId(id) { return libraryVm.accountState === "signedIn" && id !== "" && !/^(https?:\/\/|\/)/i.test(id) }
     function toggleLikeOf(id) { libraryVm.toggleLikeOf(id) }
     function pickPlaylist(id) { playlistPicker.show(id) }
-    
+
     // Comes from Program.cs as an initial property of Qml.Load (`kyuto --mini` opens the small window).
     property bool startMini: false
     Component.onCompleted: if (startMini) enterMini()
-    
+
     property int lastVolume: 60
     function toggleMute() {
         if (playback.volume > 0) {
@@ -110,7 +109,6 @@ ApplicationWindow {
             playback.setVolume(lastVolume > 0 ? lastVolume : 60)
         }
     }
-
 
     property bool queueOpen: true
     property bool lyricsOpen: false
@@ -221,7 +219,6 @@ ApplicationWindow {
     VideoViewModel { id: videoVm }
     NavigationViewModel { id: navVm }
     HistoryViewModel { id: historyVm }
-    // Theme is a singleton (pragma Singleton): the view model only feeds it.
     Theme { id: appTheme; tokensJson: themeVm.tokensJson; glide: themeVm.glide }
     Tr { id: appTr; json: localeVm.stringsJson }
 
@@ -303,7 +300,7 @@ ApplicationWindow {
     PlaylistPicker { id: playlistPicker; vm: libraryVm; theme: appTheme }
 
     ShortcutsDialog { id: shortcutsDialog }
-    
+
     // Called by the lists and the playback bar: a name opens its page, from wherever the user is.
     function openEntity(kind, entityId) {
         playerMode = "mini"
@@ -386,96 +383,12 @@ ApplicationWindow {
         if (lyricsFull) leaveMini()
     }
 
-    // ---- keyboard ----
-
-    // Escape leaves the maximized player.
-    Shortcut {
-        sequence: "Esc"
-        enabled: win.lyricsFull && !settings.opened
-        onActivated: win.lyricsFull = false
-    }
-    Shortcut {
-        sequence: "Esc"
-        enabled: win.playerMode === "full" && !settings.opened && !win.lyricsFull
-        onActivated: win.playerMode = "page"
-    }
-    Shortcut {
-        sequence: "Alt+Left"
-        enabled: !win.miniWindow
-        onActivated: win.goBack()
-    }
-    Shortcut {
-        sequence: "Ctrl+M"
-        onActivated: win.toggleMini()
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+F"
-        enabled: !win.miniWindow
-        onActivated: win.lyricsFull = !win.lyricsFull
-    }
-    Shortcut {
-        sequence: "Space"
-        enabled: !win.typing && !settings.visible
-        onActivated: playback.toggle()
-    }
-    Shortcut {
-        sequence: "Ctrl+Right"
-        onActivated: playback.next()
-    }
-    Shortcut {
-        sequence: "Ctrl+Left"
-        onActivated: playback.previous()
-    }
-    Shortcut {
-        sequence: "Ctrl+F"
-        onActivated: { input.forceActiveFocus(); input.selectAll() }
-    }
-    Shortcut {
-        sequence: "Ctrl+L"
-        onActivated: win.queueOpen = !win.queueOpen
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+L"
-        onActivated: win.lyricsOpen = !win.lyricsOpen
-    }
-    Shortcut {
-        sequence: "Ctrl+,"
-        enabled: !win.miniWindow
-        onActivated: settings.open()
-    }
-
-    Shortcut {
-        sequence: "Left"
-        enabled: !win.typing && !settings.visible && playback.isLoaded
-        onActivated: playback.seek(Math.max(0, playback.position - 5))
-    }
-    Shortcut {
-        sequence: "Right"
-        enabled: !win.typing && !settings.visible && playback.isLoaded
-        onActivated: playback.seek(Math.min(playback.duration, playback.position + 5))
-    }
-    Shortcut {
-        sequence: "Ctrl+Up"
-        onActivated: playback.setVolume(Math.min(100, playback.volume + 5))
-    }
-    Shortcut {
-        sequence: "Ctrl+Down"
-        onActivated: playback.setVolume(Math.max(0, playback.volume - 5))
-    }
-    Shortcut {
-        sequence: "M"
-        enabled: !win.typing && !settings.visible
-        onActivated: win.toggleMute()
-    }
-    // Reload the page on screen (Home, an album, an artist...).
-    Shortcut {
-        sequence: "F5"
-        onActivated: navVm.retry()
-    }
-    Shortcut {
-        sequences: ["?", "Shift+/"]
-        enabled: !win.typing && !settings.visible
-        onActivated: shortcutsDialog.open()
+    AppShortcuts {
+        playback: playback
+        nav: navVm
+        settings: settings
+        help: shortcutsDialog
+        searchField: input
     }
 
     ColumnLayout {
@@ -863,49 +776,18 @@ ApplicationWindow {
         function onCloseToTrayChanged() { win.syncKeepAlive() }
     }
 
-    // Snackbar: short messages ("added to the queue", "this track has no album"...).
-    Rectangle {
-        id: snack
+    Snackbar {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: navVm.message.length > 0 ? 124 : 108
         z: 100
-        width: Math.min(snackText.implicitWidth + 40 + (undoBtn.visible ? undoBtn.width : 0), parent.width - 48)
-        height: 48
-        radius: 16
-        color: appTheme.inverseSurface
-        opacity: navVm.message.length > 0 ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: appTheme.durationShort3; easing.type: Easing.BezierSpline; easing.bezierCurve: appTheme.easingStandard } }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: appTheme.durationMedium1; easing.type: Easing.BezierSpline; easing.bezierCurve: appTheme.easingEmphasizedDecelerate } }
-
-        Label {
-            id: snackText
-            anchors.left: parent.left
-            anchors.leftMargin: 20
-            anchors.right: undoBtn.visible ? undoBtn.left : parent.right
-            anchors.rightMargin: undoBtn.visible ? 4 : 20
-            anchors.verticalCenter: parent.verticalCenter
-            text: navVm.message
-            color: appTheme.inverseOnSurface
-            font.pixelSize: 14
-            elide: Text.ElideRight
-        }
-        MButton {
-            id: undoBtn
-            visible: win.undoAction !== null
-            anchors.right: parent.right
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            kind: "text"
-            cPrimary: appTheme.inversePrimary
-            text: win.tr("action.undo")
-            onClicked: {
-                const a = win.undoAction
-                win.undoAction = null
-                navVm.dismissMessage()
-                if (a) a()
-            }
+        theme: appTheme
+        text: navVm.message
+        action: win.undoAction !== null ? win.tr("action.undo") : ""
+        onTriggered: {
+            const undo = win.undoAction
+            win.undoAction = null
+            navVm.dismissMessage()
+            undo()
         }
     }
 }

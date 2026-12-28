@@ -103,15 +103,15 @@ Item {
 
     function openTop() {
         if (root.vm.topKind === "track")
-            root.vm.playResult(0)
+            root.vm.results.play(0)
         else
             root.entityActivated(root.vm.topKind, root.vm.topId)
     }
 
-    PickState { id: pick }
+    PickState { id: pick; tracks: root.vm.results }
     Connections {
         target: root.vm.results
-        function onModelReset() { pick.clear(); tracksView.positionViewAtBeginning() }
+        function onModelReset() { tracksView.positionViewAtBeginning() }
     }
     Connections {
         target: root.vm.entities
@@ -174,23 +174,10 @@ Item {
                     }
                 }
                 ScrollBar.vertical: MScrollBar {}
-                delegate: TrackItem {
-                    required property int index
-                    required property var model
+                delegate: SongRow {
                     width: ListView.view.width
-                    heading: model.title
-                    supporting: model.artist
-                    trailing: model.duration
-                    artUrl: model.artUrl
-                    videoId: model.videoId
-                    showAdd: true
-                    pickable: true
-                    selecting: pick.active
-                    picked: pick.has(index)
-                    onPickToggled: pick.toggle(index)
-                    onActivated: root.vm.playResult(index)
-                    onAddRequested: root.vm.addResult(index)
-                    onPlayNextRequested: root.vm.playNextResult(index)
+                    tracks: root.vm.results
+                    picks: pick
                 }
             }
 
@@ -228,14 +215,5 @@ Item {
         }
     }
 
-    SelectionBar {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
-        count: pick.count
-        onQueueRequested: { root.vm.addSelected(pick.json()); Window.window.toast(root.tr("queue.added")); pick.clear() }
-        onNextRequested: { root.vm.playNextSelected(pick.json()); Window.window.toast(root.tr("queue.addedNext")); pick.clear() }
-        onPlaylistRequested: { root.vm.stageSelected(pick.json()); Window.window.pickPlaylistStaged(); pick.clear() }
-        onCleared: pick.clear()
-    }
+    SelectionBar { picks: pick }
 }

@@ -60,8 +60,8 @@ module Video =
     /// The id the sound should come from instead of the track's own, or "" for no change.
     let audioFrom (plan: VideoPlan) (choice: VideoChoice) =
         if plan.Available && plan.SwapAudio && choice = VideoChoice.Show then plan.VideoId else ""
-        
-        /// A stream is usable until a margin before it expires.
+
+    /// A stream is usable until a margin before it expires.
     let isFresh (now: int64) (stream: VideoStream) =
         stream.ExpiresAt - Prefetch.margin > now
 

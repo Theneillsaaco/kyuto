@@ -28,7 +28,7 @@ public sealed class DesktopNotifier : IDisposable
             };
             if (imagePath.Length > 0)
                 hints["image-path"] = imagePath;
-            
+
             MessageBuffer messageBuffer;
             using (var writer = _connection.GetMessageWriter())
             {
@@ -38,13 +38,13 @@ public sealed class DesktopNotifier : IDisposable
                 writer.WriteString("io.github.Theneillsaaco.Kyuto");
                 writer.WriteString(summary);
                 writer.WriteString(body);
-                writer.WriteArray(Array.Empty<string>());
+                writer.WriteArray((string[])[]); // no actions
                 writer.WriteDictionary(hints);
                 writer.WriteInt32(5000);
 
                 messageBuffer = writer.CreateMessage();
             }
-            
+
             _lastId = await _connection.CallMethodAsync(
                 messageBuffer,
                 static (Message message, object? _) => message.GetBodyReader().ReadUInt32(),
@@ -53,8 +53,7 @@ public sealed class DesktopNotifier : IDisposable
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[DEBUG NOTIFY EXCEPTION]: {ex}");
-            Log.Warn("notify", ex.Message);
+            Log.Warn("notify", "not shown", ex);
             _connection?.Dispose();
             _connection = null;
         }
@@ -63,7 +62,7 @@ public sealed class DesktopNotifier : IDisposable
             _gate.Release();
         }
     }
-    
+
     public void Dispose()
     {
         _connection?.Dispose();
@@ -75,7 +74,7 @@ public sealed class DesktopNotifier : IDisposable
     private const string Service = "org.freedesktop.Notifications";
     private const string Path = "/org/freedesktop/Notifications";
     private const string SyncKey = "kyuto-now-playing";
-    
+
     private readonly SemaphoreSlim _gate = new(1,1);
     private DBusConnection? _connection;
     private uint _lastId;

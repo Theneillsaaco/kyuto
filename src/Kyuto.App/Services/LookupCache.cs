@@ -21,38 +21,38 @@ internal sealed class LookupCache<TKey, TValue>(
     {
         get { lock (_gate) return _inflight.Count > 0; }
     }
-    
+
     public bool Pending(TKey key)
     {
         lock (_gate)
             return _inflight.Contains(key);
     }
-    
+
     public bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
         lock (_gate)
-            return _values.TryGetValue(key, out value);
+            return _values.TryGet(key, out value);
     }
-    
+
     /// <summary>Starts the lookup when it is needed. Cheap to call again and again.</summary>
     public void Request(TKey key)
     {
-        if (accepts is not null && !accepts(key))
+        if (accepts?.Invoke(key) == false)
             return;
-        
+
         lock (_gate)
         {
             if (_values.ContainsKey(key) || _inflight.Contains(key))
                 return;
             if (_failedAt.TryGetValue(key, out var at) && Now() - at < retryAfter.TotalSeconds)
                 return;
-            
+
             _inflight.Add(key);
         }
-        
+
         _ = FetchAsync(key);
     }
-    
+
     private async Task FetchAsync(TKey key)
     {
         try
@@ -61,16 +61,7 @@ internal sealed class LookupCache<TKey, TValue>(
 
             lock (_gate)
             {
-                _values[key] = value;
-                _order.Remove(key);
-                _order.Add(key);
-
-                while (_order.Count > maxEntries)
-                {
-                    _values.Remove(_order[0]);
-                    _order.RemoveAt(0);
-                }
-
+                _values.Set(key, value);
                 _inflight.Remove(key);
                 _failedAt.Remove(key);
             }
@@ -92,12 +83,11 @@ internal sealed class LookupCache<TKey, TValue>(
     }
 
     private static long Now() => Clock.UnixNow();
-    
+
     #region Fields
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<TKey, TValue> _values = [];
-    private readonly List<TKey> _order = []; // oldest first
+    private readonly RecentCache<TKey, TValue> _values = new(maxEntries);
     private readonly HashSet<TKey> _inflight = [];
     private readonly Dictionary<TKey, long> _failedAt = [];
     private int _version;

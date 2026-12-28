@@ -95,14 +95,10 @@ Rectangle {
                     enabled: root.playback.canPrevious
                     onClicked: root.playback.previous()
                 }
-                MIconButton {
-                    glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
-                    tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
-                    filled: true
+                PlayButton {
+                    playback: root.playback
                     containerSize: 72
                     wide: 1.3
-                    square: root.playback.isLoaded && !root.playback.paused
-                    onClicked: root.playback.toggle()
                 }
                 MIconButton {
                     tonal: true
@@ -150,20 +146,11 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 12
 
-                        Repeater {
-                            model: 3
-                            Rectangle {
-                                required property int index
-                                readonly property bool lit: root.vm.countdown <= 3 - index
-                                width: 12
-                                height: 12
-                                radius: 6
-                                color: "#FFFFFF"
-                                opacity: lit ? 1 : 0.3
-                                scale: lit ? 1.15 : 0.85
-                                Behavior on opacity { Anim { type: Anim.FastEffects } }
-                                Behavior on scale { Anim { type: Anim.FastSpatial } }
-                            }
+                        CountdownDots {
+                            anchors.verticalCenter: parent.verticalCenter
+                            seconds: root.vm.countdown
+                            dot: 12
+                            color: "#FFFFFF"
                         }
                     }
                 }

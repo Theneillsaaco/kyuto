@@ -11,7 +11,7 @@ type LastFmCredentials = {
     Secret: string
 }
 
-// The API key and secret come from the environment or from a JSON file kept out of the repo:
+/// The API key and secret come from the environment or from a JSON file kept out of the repo:
 /// KYUTO_LASTFM_KEY / KYUTO_LASTFM_SECRET, or {"apiKey": "...", "secret": "..."} in the given file.
 module LastFmConfig =
     let load (file: string) : LastFmCredentials voption =

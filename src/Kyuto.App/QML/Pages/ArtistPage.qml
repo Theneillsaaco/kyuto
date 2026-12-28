@@ -14,18 +14,14 @@ Item {
 
     signal entityActivated(string kind, string entityId)
 
-    PickState { id: pick }
-    Connections {
-        target: root.nav.artistSongs
-        function onModelReset() { pick.clear() }
-    }
+    PickState { id: pick; tracks: root.nav.artistSongs }
 
     ScrollMemory { id: memory; view: flick; key: root.nav.pageKey }
     Connections {
         target: root.nav.artistRelated // lo último que ApplyArtist rellena
         function onModelReset() { if (root.nav.artistName !== "") memory.contentReady() }
     }
-    
+
     function tr(key) { return i18n ? i18n.t(key) : key }
 
     component SectionTitle: Label {
@@ -206,7 +202,7 @@ Item {
                             glyph: "play"
                             text: root.tr("action.play")
                             enabled: songs.count > 0
-                            onClicked: root.nav.playArtist(false)
+                            onClicked: root.nav.artistSongs.playAll(false)
                         }
                         MButton {
                             kind: "tonal"
@@ -214,7 +210,7 @@ Item {
                             glyph: "shuffle"
                             text: root.tr("action.shuffle")
                             enabled: songs.count > 0
-                            onClicked: root.nav.playArtist(true)
+                            onClicked: root.nav.artistSongs.playAll(true)
                         }
                         MButton {
                             visible: root.nav.canFollowArtist
@@ -251,23 +247,10 @@ Item {
                 id: songs
                 model: root.nav.artistSongs
 
-                delegate: TrackItem {
-                    required property int index
-                    required property var model
+                delegate: SongRow {
                     Layout.fillWidth: true
-                    heading: model.title
-                    supporting: model.artist
-                    trailing: model.duration
-                    artUrl: model.artUrl
-                    videoId: model.videoId
-                    showAdd: true
-                    pickable: true
-                    selecting: pick.active
-                    picked: pick.has(index)
-                    onPickToggled: pick.toggle(index)
-                    onActivated: root.nav.playArtistSong(index)
-                    onAddRequested: root.nav.addArtistSong(index)
-                    onPlayNextRequested: root.nav.playNextArtistSong(index)
+                    tracks: root.nav.artistSongs
+                    picks: pick
                 }
             }
 
@@ -306,16 +289,7 @@ Item {
         }
     }
 
-    SelectionBar {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
-        count: pick.count
-        onQueueRequested: { root.nav.addSelectedOfArtist(pick.json()); Window.window.toast(root.tr("queue.added")); pick.clear() }
-        onNextRequested: { root.nav.playNextSelectedOfArtist(pick.json()); Window.window.toast(root.tr("queue.addedNext")); pick.clear() }
-        onPlaylistRequested: { root.nav.stageSelectedOfArtist(pick.json()); Window.window.pickPlaylistStaged(); pick.clear() }
-        onCleared: pick.clear()
-    }
+    SelectionBar { picks: pick }
 
     // Loading or error, while there is nothing to show yet.
     SkeletonRows {
@@ -328,26 +302,8 @@ Item {
         visible: root.nav.artistName === "" && root.nav.working && !root.nav.failed
     }
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        width: parent.width - 48
+    PageNotice {
+        nav: root.nav
         visible: root.nav.artistName === "" && root.nav.status !== "" && (root.nav.failed || !root.nav.working)
-        spacing: 16
-
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: root.nav.status
-            color: root.theme ? root.theme.inkSurfaceVariant : "#49454F"
-            font.pixelSize: 14
-        }
-        MButton {
-            Layout.alignment: Qt.AlignHCenter
-            visible: root.nav.failed
-            kind: "tonal"
-            text: root.tr("action.retry")
-            onClicked: root.nav.retry()
-        }
     }
 }

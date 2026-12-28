@@ -24,13 +24,14 @@ A desktop YouTube Music player for Linux, built with **.NET 11**, **Qt Bridge fo
 |---|---|
 | `Kyuto.Core` (F#) | Domain, queue, listen tracking, scrobble rules, lyrics (LRC), Material color solver, i18n, logging |
 | `Kyuto.Scrobble` (F#) | Last.fm client and request signing |
-| `Kyuto.Providers` (C#) | YouTube Music through the Python sidecar, LRCLIB |
+| `Kyuto.Providers` (C#) | YouTube Music through the Python sidecar; lyrics from LRCLIB, NetEase and Kugou |
 | `Kyuto.Audio` (C#) | libmpv engine (P/Invoke) |
 | `Kyuto.Storage` (C#) | SQLite database, secrets (keyring or file with mode 600), XDG paths |
 | `Kyuto.Mpris` (C#) | `org.mpris.MediaPlayer2` on the session bus |
 | `Kyuto.App` (C#) | Services, view models and the QML interface |
 | `sidecar/ytm` (Python) | `ytmusicapi` + `yt-dlp` behind a JSON-lines protocol |
-| `tests/Kyuto.Tests` (F#) | xUnit tests, including the color solver checked against a reference oracle |
+| `tests/Kyuto.Tests` (F#) | xUnit tests of the core, including the color solver checked against a reference oracle |
+| `tests/Kyuto.Integration.Tests` (C#) | xUnit tests of storage, providers and the app services |
 
 ## Run it
 
@@ -53,7 +54,7 @@ kyuto = {
 };
 ```
 
-Add in your sistem or home packages like that
+Add to your system or home packages like this
 
 ```nix
 inputs.kyuto.packages.${pkgs.stdenv.hostPlatform.system}.default
@@ -66,7 +67,7 @@ inputs.kyuto.packages.${pkgs.stdenv.hostPlatform.system}.default
 flatpak run io.github.Theneillsaaco.Kyuto
 ```
 
-`build.sh` installs the KDE 6.11 runtime and the .NET 11 extension, generates the offline NuGet and Python dependency lists the first time, then builds and installs the app for your user. The first build compiles ffmpeg, mpv and libplacebo, so it takes a while.
+`build.sh` installs the KDE 6.12 runtime and the .NET 11 extension, generates the offline NuGet and Python dependency lists the first time, then builds and installs the app for your user. The first build compiles ffmpeg, mpv and libplacebo, so it takes a while.
 
 "Import session from browser" needs read access to the browser profile. The manifest grants it for the common browsers; remove what you do not use with `flatpak override --user --nofilesystem=...`.
 
@@ -88,6 +89,7 @@ Environment variables:
 | `KYUTO_SIDECAR` | Path to `server.py` |
 | `KYUTO_SIDECAR_DIR` | Folder that holds `ytm/server.py` |
 | `KYUTO_PYTHON` | Python interpreter for the sidecar (default `python3`) |
+| `KYUTO_DISCORD_CLIENT_ID` | Application ID for the Discord card, instead of the built-in one |
 | `KYUTO_LOG` | `debug`, `warn` or `error` (default `info`) |
 
 Files (XDG):
@@ -103,19 +105,27 @@ The YouTube cookie and the Last.fm session key are kept in the Secret Service ke
 
 ## Requirements
 
-`libmpv`, `python3` with `ytmusicapi` and `yt-dlp`, a JS runtime for yt-dlp (`node`), `xdg-utils`, `libsecret` (for `secret-tool`) and Qt 6 with QtQuick, QtQuick Controls, QtQuick Shapes and QtMultimedia (video only). The Nix shell and the Flatpak bring all of it.
+`libmpv`, `python3` with `ytmusicapi` and `yt-dlp`, a JS runtime for yt-dlp (`node`), `xdg-utils`, `libsecret` (for `secret-tool`) and Qt 6 with QtQuick, QtQuick Controls, QtQuick Shapes, QtQuick Effects and QtMultimedia (video only). The Nix shell and the Flatpak bring all of it.
 
 ## Shortcuts
 
 | Key | Action |
 |---|---|
 | `Space` | Play / pause |
+| `Left` / `Right` | Seek 5 seconds back / forward |
 | `Ctrl+Right` / `Ctrl+Left` | Next / previous |
+| `Ctrl+Up` / `Ctrl+Down` | Volume |
+| `M` | Mute |
 | `Ctrl+F` | Focus search |
 | `Ctrl+L` | Queue panel |
 | `Ctrl+Shift+L` | Lyrics panel |
+| `Ctrl+Shift+F` | Full-screen lyrics |
+| `Ctrl+M` | Mini player |
+| `Ctrl+,` | Settings |
 | `Alt+Left` | Back |
+| `F5` | Reload the page |
 | `Esc` | Leave the maximized player |
+| `?` | All the shortcuts |
 
 ## About
 

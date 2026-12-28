@@ -14,7 +14,7 @@ public sealed class KugouClient : ILyricsSource, IDisposable
 
     public async Task<LyricsResult> Find(Track track)
     {
-        var artist = (track.Artists is { Length: > 0 } list ? list[0] : track.Artist ?? "").Trim();
+        var artist = LyricTitle.mainArtist(track);
         var title = LyricTitle.shorten(track.Title ?? "");
         if (title.Length == 0)
             return Missing;

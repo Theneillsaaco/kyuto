@@ -1,5 +1,6 @@
 using Kyuto.App.Services;
 using Kyuto.App.ViewModels.Base;
+using Kyuto.Core;
 using Kyuto.Core.Domain;
 using Kyuto.Core.Playback;
 
@@ -79,12 +80,12 @@ public class VideoViewModel : ViewModelBase
         AutoShow = AppServices.Video.Auto;
         Poll();
     }
-    
+
     /// <summary>Follows the current track, decides what to show and keeps the sound on the right recording.</summary>
     public void Poll()
     {
         try { PollCore(); }
-        catch (Exception ex) { Kyuto.Core.Log.Error("video", "poll", ex); }
+        catch (Exception ex) { Log.Error("video", "poll", ex); }
     }
 
     private void PollCore()
@@ -99,7 +100,7 @@ public class VideoViewModel : ViewModelBase
         }
 
         AppServices.Video.Select(track);
-        
+
         // Current + next track: their official videos are fetched before they are needed. Only when something changed.
         var warmKey = id + "|" + AppServices.Playback.QueueRevision;
         if (warmKey != _warmKey)
@@ -109,7 +110,7 @@ public class VideoViewModel : ViewModelBase
             wanted.AddRange(AppServices.Playback.UpcomingTracks(1));
             AppServices.Video.Warm(wanted);
         }
-        
+
         var snapshot = AppServices.Video.Snapshot;
         _plan = snapshot.Plan;
 

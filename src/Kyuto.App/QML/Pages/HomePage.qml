@@ -35,7 +35,8 @@ Item {
         populate: Transition {
             SequentialAnimation {
                 PropertyAction { property: "opacity"; value: 0 }
-                PauseAnimation { duration: Math.min(ViewTransition.index, 5) * 60 }
+                // the index is -1 before the view is laid out
+                PauseAnimation { duration: Math.max(0, Math.min(ViewTransition.index, 5)) * 60 }
                 ParallelAnimation {
                     Anim { property: "opacity"; to: 1; type: Anim.DefaultEffects }
                     Anim { property: "y"; from: ViewTransition.destination.y + 16; type: Anim.DefaultSpatial }
@@ -188,26 +189,8 @@ Item {
         visible: list.count === 0 && root.nav.working && !root.nav.failed
     }
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        width: parent.width - 48
+    PageNotice {
+        nav: root.nav
         visible: list.count === 0 && (root.nav.failed || !root.nav.working)
-        spacing: 16
-
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: root.nav.status
-            color: root.theme ? root.theme.inkSurfaceVariant : "#49454F"
-            font.pixelSize: 14
-        }
-        MButton {
-            Layout.alignment: Qt.AlignHCenter
-            visible: root.nav.failed
-            kind: "tonal"
-            text: root.tr("action.retry")
-            onClicked: root.nav.retry()
-        }
     }
 }

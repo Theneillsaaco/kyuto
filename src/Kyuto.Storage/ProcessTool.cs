@@ -16,58 +16,42 @@ public static class ProcessTool
 
     public static async Task<ToolResult?> RunAsync(string file, IEnumerable<string> args, string? input = null, TimeSpan? timeout = null, CancellationToken ct = default)
     {
-        var info = new ProcessStartInfo(file)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        
-        foreach (var arg in args)
-            info.ArgumentList.Add(arg);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout ?? DefaultTimeout);
 
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(timeout ?? DefaultTimeout);
         Process? process = null;
 
         try
         {
-            process = Process.Start(info);
+            process = Process.Start(new ProcessStartInfo(file, args)
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            });
+
             if (process is null)
                 return null;
 
             if (input is not null)
-                await process.StandardInput.WriteAsync(input.AsMemory(), cts.Token);
+                await process.StandardInput.WriteAsync(input.AsMemory(), limit.Token);
 
             process.StandardInput.Close();
 
-            var output = process.StandardOutput.ReadToEndAsync(cts.Token);
-            var errors = process.StandardError.ReadToEndAsync(cts.Token); // drained so it cannot block
+            var (output, _) = await process.ReadAllTextAsync(limit.Token); // both streams, so neither can block it
+            await process.WaitForExitAsync(limit.Token);
 
-            await process.WaitForExitAsync(cts.Token);
-            await errors;
-
-            return new ToolResult(process.ExitCode, await output);
+            return new ToolResult(process.ExitCode, output);
         }
-        catch (Win32Exception)
-        {
-            return null;
-        }
-        catch (IOException)
+        catch (Exception ex) when (ex is Win32Exception or IOException)
         {
             return null;
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                process?.Kill(true);
-            }
-            catch
-            {
-                /* already gone */
-            }
+            try { process?.Kill(entireProcessTree: true); }
+            catch { /* already gone */ }
 
             if (ct.IsCancellationRequested)
                 throw;

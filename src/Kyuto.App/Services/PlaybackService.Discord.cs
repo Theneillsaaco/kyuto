@@ -1,6 +1,5 @@
 using Kyuto.Core;
 using Kyuto.Core.Discord;
-using Kyuto.Core.Domain;
 
 namespace Kyuto.App.Services;
 
@@ -15,13 +14,7 @@ internal sealed partial class PlaybackService
     /// <summary>Settings changed (on or off, a part of the card): tell Discord now, not at the next poll.</summary>
     public void RefreshPresence() => PublishPresence();
 
-    private void PublishPresence()
-    {
-        if (_discord is not { } discord)
-            return;
-
-        discord.Show(_discordPrefs.Enabled ? BuildPresence() : null);
-    }
+    private void PublishPresence() => _discord?.Show(_discordPrefs.Enabled ? BuildPresence() : null);
 
     /// <summary>The card for what plays now, null when there is nothing to show (nothing loaded, or paused and not asked to keep it).</summary>
     private PresenceActivity? BuildPresence()
@@ -29,22 +22,15 @@ internal sealed partial class PlaybackService
         if (!IsLoaded || CurrentTrack is not { } track)
             return null;
 
-        // A link or a file has no title worth showing (it would be the address or the path) and nothing to open.
-        var direct = TrackSource.IsDirect(track.Id);
-        var duration = Duration > 0 ? Duration : track.DurationSeconds;
-        var shown = direct
-            ? new Track(track.Id, "", "", [], "", duration, "", track.Kind)
-            : new Track(track.Id, track.Title, track.Artist, track.Artists, track.Album, duration, track.ArtUrl, track.Kind);
-
+        var direct = TrackSource.IsDirect(track.Id); // a link or a file: nothing to open
         var input = new PresenceInput(
-            shown,
-            direct ? "" : "https://music.youtube.com/watch?v=" + track.Id,
+            Presence.shown(direct, Duration > 0 ? Duration : track.DurationSeconds, track),
+            direct ? "" : TrackSource.WatchUrl(track.Id),
             Tr.T("discord.button"),
             !Paused,
             Position,
             Clock.UnixNow());
 
-        var card = Presence.build(_discordPrefs.Options, input);
-        return card.IsSome ? card.Value : null;
+        return Presence.build(_discordPrefs.Options, input) is { IsSome: true } card ? card.Value : null;
     }
 }

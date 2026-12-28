@@ -38,7 +38,7 @@ MDialog {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: dialog.vm.library
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: MScrollBar {}
 
         delegate: TrackItem {
             required property var model
@@ -47,7 +47,6 @@ MDialog {
             visible: addable
             width: ListView.view.width
             height: addable ? implicitHeight : 0
-            backdrop: dialog.theme.surfaceContainerHigh
             heading: model.title
             supporting: model.artist
             artUrl: model.artUrl
@@ -63,24 +62,11 @@ MDialog {
         Layout.fillWidth: true
         spacing: 8
 
-        TextField {
+        MTextField {
             id: newName
             Layout.fillWidth: true
             implicitHeight: 40
             placeholderText: dialog.tr("picker.newName")
-            placeholderTextColor: dialog.theme.inkSurfaceVariant
-            color: dialog.theme.inkSurface
-            font.pixelSize: 14
-            selectByMouse: true
-            leftPadding: 16
-            rightPadding: 16
-            verticalAlignment: TextInput.AlignVCenter
-            background: Rectangle {
-                radius: 12
-                color: "transparent"
-                border.width: newName.activeFocus ? 2 : 1
-                border.color: newName.activeFocus ? dialog.theme.primary : dialog.theme.outline
-            }
             onAccepted: if (create.enabled) create.clicked()
         }
         MButton {

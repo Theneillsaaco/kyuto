@@ -1,6 +1,7 @@
 namespace Kyuto.Core
 
 open System
+open System.Globalization
 open System.IO
 open System.Runtime.InteropServices
 open System.Text
@@ -26,7 +27,7 @@ module internal LogFile =
         | s when s.Equals("error", StringComparison.OrdinalIgnoreCase) -> LogLevel.Error
         | _ -> LogLevel.Info
         
-    /// $XDG_STATE_HOME/player/kyuto.log, falling back to ~/.local/state.
+    /// $XDG_STATE_HOME/kyuto/kyuto.log, falling back to ~/.local/state.
     let path =
         lazy
             (let state =
@@ -101,7 +102,7 @@ type Log() =
                 elif level = LogLevel.Debug then ": " + ex.ToString()
                 else ": " + ex.GetType().Name + ": " + ex.Message
                 
-            let stamp = DateTime.Now.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+            let stamp = DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture)
             let line = $"{stamp} [{tag}] {source}: {message}{detail}"
             
             Console.Error.WriteLine line
@@ -113,8 +114,8 @@ type Log() =
     static member Info(source: string, message: string) =
         Log.Write(LogLevel.Info, source, message, null)
         
-    static member Warn(source: string, message: string, [<Optional; DefaultParameterValue(null)>] ex: exn) =
+    static member Warn(source: string, message: string, [<Optional; DefaultParameterValue(null: exn)>] ex: exn) =
         Log.Write(LogLevel.Warn, source, message, ex)
         
-    static member Error(source: string, message: string, [<Optional; DefaultParameterValue(null)>] ex: exn) =
+    static member Error(source: string, message: string, [<Optional; DefaultParameterValue(null: exn)>] ex: exn) =
         Log.Write(LogLevel.Error, source, message, ex)

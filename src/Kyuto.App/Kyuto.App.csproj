@@ -2,34 +2,17 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net11.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <PublishReadyToRun>true</PublishReadyToRun>
-    <ServerGarbageCollection>false</ServerGarbageCollection>
-    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
-    <QtBridgePackagePrefix>QtGroup.Qt.Bridge.CSharp</QtBridgePackagePrefix>
-    <QtBridgeTemplateArch Condition="'$(QtBridgeTemplateArch)' == ''">$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</QtBridgeTemplateArch>
-    <QtBridgeTemplateArch Condition="'$(QtBridgeTemplateArch)' == 'X64'">x64</QtBridgeTemplateArch>
-    <QtBridgeTemplateArch Condition="'$(QtBridgeTemplateArch)' == 'Arm64'">arm64</QtBridgeTemplateArch>
-    <QtBridgeTemplateRid Condition="'$(QtBridgeTemplateRid)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</QtBridgeTemplateRid>
-    <QtBridgeTemplateRid Condition="'$(QtBridgeTemplateRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-$(QtBridgeTemplateArch)</QtBridgeTemplateRid>
-    <QtBridgeTemplateRid Condition="'$(QtBridgeTemplateRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-$(QtBridgeTemplateArch)</QtBridgeTemplateRid>
-    <QtBridgeTemplateRid Condition="'$(QtBridgeTemplateRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-$(QtBridgeTemplateArch)</QtBridgeTemplateRid>
-    <!-- Qt 0.5.1: default window icon (QGuiApplication::windowIcon). A file path, packaged as a Qt resource.
-         SVG works because the Nix build ships qtsvg; there is no ApplicationIcon (Windows .ico) on Linux. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Default window icon (QGuiApplication::windowIcon). A file path, packaged as a Qt resource.
+         SVG works because the Nix build ships qtsvg. -->
     <QtDefaultIcon>Assets/Kyuto.svg</QtDefaultIcon>
-    <QtBridgePackageId>$(QtBridgePackagePrefix).$(QtBridgeTemplateRid)</QtBridgePackageId>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(QtBridgeTemplateRid)' == 'win-x64'&#xD;&#xA;                    or '$(QtBridgeTemplateRid)' == 'win-arm64'&#xD;&#xA;                    or '$(QtBridgeTemplateRid)' == 'linux-x64'&#xD;&#xA;                    or '$(QtBridgeTemplateRid)' == 'osx-x64'&#xD;&#xA;                    or '$(QtBridgeTemplateRid)' == 'osx-arm64'">
-    <PackageReference Include="QtGroup.Qt.Bridge.CSharp.linux-x64" Version="0.5.1" />
+  <ItemGroup>
+    <PackageReference Include="QtGroup.Qt.Bridge.CSharp.linux-x64" />
   </ItemGroup>
-
-  <Target Name="EnsureSupportedQtBridgePlatform" BeforeTargets="Restore;Build" Condition="'$(QtBridgeTemplateRid)' != 'win-x64'&#xD;&#xA;                  and '$(QtBridgeTemplateRid)' != 'win-arm64'&#xD;&#xA;                  and '$(QtBridgeTemplateRid)' != 'linux-x64'&#xD;&#xA;                  and '$(QtBridgeTemplateRid)' != 'osx-x64'&#xD;&#xA;                  and '$(QtBridgeTemplateRid)' != 'osx-arm64'">
-    <Error Text="Qt Bridge for C# currently supports win-x64, win-arm64, linux-x64, osx-x64, and osx-arm64. Selected RID: '$(QtBridgeTemplateRid)'." />
-  </Target>
 
   <!-- Globs instead of one line per file. Root files plus subfolders, so bin/ and obj/ never match. -->
   <ItemGroup>
@@ -49,7 +32,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="QML/**/*.qml" CopyToOutputDirectory="PreserveNewest" LinkBase="QML" />
+    <None Include="QML/**/*.qml;QML/**/*.js" CopyToOutputDirectory="PreserveNewest" LinkBase="QML" />
     <None Include="Main.qml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fonts/*.ttf;Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
@@ -73,9 +56,5 @@
             Link="QML/%(RecursiveDir)%(Filename).frag.qsb" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
-
-  <ItemGroup>
-    <PackageReference Include="FSharp.Core" Version="11.0.102" />
-  </ItemGroup>
 
 </Project>

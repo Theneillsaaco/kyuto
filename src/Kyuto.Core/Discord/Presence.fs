@@ -45,6 +45,26 @@ module Presence =
     let defaults: PresenceOptions =
         { ShowTitle = true; ShowArtist = true; ShowAlbum = true; ShowCover = true; ShowProgress = true; ShowButton = true; KeepWhenPaused = false }
 
+    /// The options with one part changed, or ValueNone when no part has that name.
+    let withPart (name: string) (on: bool) (options: PresenceOptions) : PresenceOptions voption =
+        match name with
+        | "title" -> ValueSome { options with ShowTitle = on }
+        | "artist" -> ValueSome { options with ShowArtist = on }
+        | "album" -> ValueSome { options with ShowAlbum = on }
+        | "cover" -> ValueSome { options with ShowCover = on }
+        | "progress" -> ValueSome { options with ShowProgress = on }
+        | "button" -> ValueSome { options with ShowButton = on }
+        | "paused" -> ValueSome { options with KeepWhenPaused = on }
+        | _ -> ValueNone
+
+    /// The track with the length the player knows. A link or a file (direct) has no title worth showing: it would be
+    /// the address or the path.
+    let shown (direct: bool) (duration: float) (track: Track) : Track =
+        if direct then
+            { track with Title = ""; Artist = ""; Artists = [||]; Album = ""; ArtUrl = ""; DurationSeconds = duration }
+        else
+            { track with DurationSeconds = duration }
+
     /// The key of the app's own picture, uploaded under Rich Presence > Art Assets in the Discord developer portal.
     /// Used when the cover is off or the track has none.
     [<Literal>]

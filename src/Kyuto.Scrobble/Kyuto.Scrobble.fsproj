@@ -1,19 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
-    </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="LastFm/Signing.fs" />
+    <Compile Include="LastFm/Config.fs" />
+    <Compile Include="LastFm/Client.fs" />
+  </ItemGroup>
 
-    <ItemGroup>
-      <Compile Include="LastFm\Signing.fs" />
-      <Compile Include="LastFm\Config.fs" />
-      <Compile Include="LastFm\Client.fs" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <ProjectReference Include="..\Kyuto.Core\Kyuto.Core.fsproj" />
-    </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Kyuto.Core\Kyuto.Core.fsproj" />
+  </ItemGroup>
 
 </Project>

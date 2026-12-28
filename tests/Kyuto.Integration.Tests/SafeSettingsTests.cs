@@ -45,4 +45,15 @@ public class SafeSettingsTests
         Assert.Null(remove);
         Assert.Null(settings.Get("k"));
     }
+
+    [Fact]
+    public void A_switch_gives_the_fallback_until_it_is_saved()
+    {
+        using var temp = new TempDb();
+        var settings = new SafeSettings(temp.Db);
+
+        Assert.True(settings.Get("switch", fallback: true));
+        settings.Set("switch", false);
+        Assert.False(settings.Get("switch", fallback: true));
+    }
 }

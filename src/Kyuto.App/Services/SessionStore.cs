@@ -10,7 +10,7 @@ namespace Kyuto.App.Services;
 /// repeat and shuffle), the volume and where the track resumes. <see cref="HasQueue"/> is false when there is no queue
 /// to bring back.
 /// </summary>
-internal sealed record RestoredSession(QueueState Queue, int Volume, double Seconds, bool HasQueue); 
+internal sealed record RestoredSession(QueueState Queue, int Volume, double Seconds, bool HasQueue);
 
 /// <summary>
 /// Saves and brings back the listening session (queue, position, volume, repeat, shuffle) through the database. Knows
@@ -29,16 +29,16 @@ internal sealed class SessionStore(PlayerDatabase? db)
         {
             db.SaveQueueState(queue.Items, PlayQueue.currentIndex(queue), seconds, volume, PlayQueue.repeatName(queue), queue.Shuffle);
         }
-        catch (Exception ex) { Log.Warn("playback", "save queue: ", ex); }
+        catch (Exception ex) { Log.Warn("playback", "save queue", ex); }
     }
-    
+
     /// <summary>Writes only the position and volume (every few seconds, on pause and at exit).</summary>
     public void SaveProgress(double seconds, int volume)
     {
-        try { db?.SaveProgress(seconds, volume); } 
+        try { db?.SaveProgress(seconds, volume); }
         catch (Exception ex) { Log.Warn("playback", "save progress", ex); }
     }
-    
+
     /// <summary>
     /// What the "Al iniciar" setting says to bring back: queue and position, the queue with the track from 0, or
     /// nothing (volume, repeat and shuffle always come back). Null when there is no database or nothing was saved.
@@ -70,13 +70,13 @@ internal sealed class SessionStore(PlayerDatabase? db)
 
         if (!plan.Queue || saved.Items.Count == 0)
             return new RestoredSession(settings, saved.Volume, 0, HasQueue: false);
-        
+
         var start = Math.Clamp(saved.Index, 0, saved.Items.Count - 1);
         var queue = PlayQueue.replace(rng.Next(), saved.Items, start, settings);
-        
+
         return new RestoredSession(queue, saved.Volume, plan.Seconds, HasQueue: true);
     }
-    
+
     private static RepeatMode RepeatOf(string name) => name switch
     {
         "one" => RepeatMode.One,

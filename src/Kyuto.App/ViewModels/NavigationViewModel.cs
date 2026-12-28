@@ -19,7 +19,10 @@ internal union PageData(Shelf[], TrackCollection, ArtistPage);
 /// </summary>
 public class NavigationViewModel : ViewModelBase
 {
-    private readonly record struct Entry(string Page, string Id);
+    private readonly record struct Entry(string Page, string Id)
+    {
+        public string Key => Page + ":" + Id;
+    }
 
     private const long Ttl = 300;      // seconds a detail page stays fresh
     private const long HomeTtl = 120;
@@ -30,12 +33,13 @@ public class NavigationViewModel : ViewModelBase
     private readonly Dictionary<string, (long At, PageData Value)> _cache = [];
     private readonly Dictionary<string, TrackLinks> _links = [];
     private Shelf[] _homeShelves = [];
-    private IReadOnlyList<Track> _collection = [];
-    private IReadOnlyList<Track> _artistSongs = [];
     private IReadOnlyList<Track> _artistVideos = [];
     private ArtistPage? _artist;
     private string _collectionArtistId = "";
     private string _artistChannelId = "";
+
+    /// <summary>What is on screen: the top of the stack.</summary>
+    private Entry Current => _stack[^1];
 
     public NavigationViewModel()
     {
@@ -119,7 +123,7 @@ public class NavigationViewModel : ViewModelBase
         if (page.Length == 0 || id.Length == 0)
             return;
 
-        if (_stack[^1] == new Entry(page, id))
+        if (Current == new Entry(page, id))
             return;
 
         _stack.Add(new Entry(page, id));
@@ -135,19 +139,19 @@ public class NavigationViewModel : ViewModelBase
     /// <summary>Follows or unfollows the artist on screen.</summary>
     public void ToggleFollowArtist()
     {
-        if (AppServices.Account is not { } account || _artistChannelId.Length == 0 || _stack[^1].Page != "artist")
+        if (AppServices.Account is not { } account || _artistChannelId.Length == 0 || Current.Page != "artist")
             return;
 
         var channel = _artistChannelId;
-        var entry = _stack[^1];
+        var entry = Current;
         var follow = !ArtistSubscribed;
         ArtistSubscribed = follow; // at once; put back if YouTube refuses
 
         _work.Run(Task.Run(() => account.FollowAsync(channel, follow)),
-            _ => _cache.Remove("artist:" + entry.Id), // the cached page has the old state
+            _ => _cache.Remove(entry.Key), // the cached page has the old state
             error =>
             {
-                if (_stack[^1] == entry)
+                if (Current == entry)
                     ArtistSubscribed = !follow;
 
                 Message = Tr.F("nav.followFailed", error.Message);
@@ -159,8 +163,8 @@ public class NavigationViewModel : ViewModelBase
     /// <summary>Asks again for the page on screen (after an error).</summary>
     public void Retry()
     {
-        var entry = _stack[^1];
-        _cache.Remove(entry.Page + ":" + entry.Id);
+        var entry = Current;
+        _cache.Remove(entry.Key);
         Show();
     }
 
@@ -168,66 +172,20 @@ public class NavigationViewModel : ViewModelBase
 
     /// <summary>Shows a short note in the snackbar.</summary>
     public void Notify(string text) => Message = text;
-    
+
     /// <summary>"page:id" of what is on screen; the pages use it to remember their scroll.</summary>
     public string PageKey { get; private set => Set(ref field, value); } = "home:";
-
 
     // ---- playing from the pages ----
 
     /// <summary>Plays a song of a Home shelf: the queue becomes the songs of that shelf, starting there.</summary>
-    public void PlayHomeTrack(int shelf, int index)
-    {
-        if (shelf >= 0 && shelf < _homeShelves.Length)
-            AppServices.Playback.PlayFrom(_homeShelves[shelf].Tracks, index);
-    }
+    public void PlayHomeTrack(int shelf, int index) => AppServices.Playback.PlayFrom(ShelfTracks(shelf), index);
 
-    public void AddHomeTrack(int shelf, int index)
-    {
-        if (shelf >= 0 && shelf < _homeShelves.Length)
-            AppServices.Playback.AddFrom(_homeShelves[shelf].Tracks, index);
-    }
+    public void AddHomeTrack(int shelf, int index) => AppServices.Playback.AddFrom(ShelfTracks(shelf), index);
 
-    public void PlayNextHomeTrack(int shelf, int index)
-    {
-        if (shelf >= 0 && shelf < _homeShelves.Length)
-            AppServices.Playback.PlayNextFrom(_homeShelves[shelf].Tracks, index);
-    }
+    public void PlayNextHomeTrack(int shelf, int index) => AppServices.Playback.PlayNextFrom(ShelfTracks(shelf), index);
 
-    public void PlayCollection(bool shuffle) => AppServices.Playback.PlayList(_collection, shuffle);
-
-    public void PlayCollectionItem(int index) => AppServices.Playback.PlayFrom(_collection, index);
-
-    public void AddCollectionItem(int index) => AppServices.Playback.AddFrom(_collection, index);
-
-    public void PlayNextCollectionItem(int index) => AppServices.Playback.PlayNextFrom(_collection, index);
-
-    /// <summary>The ticked rows (JSON array of indexes) go to the end of the queue.</summary>
-    public void AddSelectedOfCollection(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_collection, indexes), next: false);
-
-    /// <summary>The ticked rows play right after the current song.</summary>
-    public void PlayNextSelectedOfCollection(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_collection, indexes), next: true);
-
-    /// <summary>Hands the ticked rows to the playlist picker.</summary>
-    public void StageSelectedOfCollection(string indexes) => AppServices.Staged = Selection.Pick(_collection, indexes);
-
-    /// <summary>The ticked rows (JSON array of indexes) go to the end of the queue.</summary>
-    public void AddSelectedOfArtist(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_artistSongs, indexes), next: false);
-
-    /// <summary>The ticked rows play right after the current song.</summary>
-    public void PlayNextSelectedOfArtist(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_artistSongs, indexes), next: true);
-
-    /// <summary>Hands the ticked rows to the playlist picker.</summary>
-    public void StageSelectedOfArtist(string indexes) => AppServices.Staged = Selection.Pick(_artistSongs, indexes);
-
-
-    public void PlayArtist(bool shuffle) => AppServices.Playback.PlayList(_artistSongs, shuffle);
-
-    public void PlayArtistSong(int index) => AppServices.Playback.PlayFrom(_artistSongs, index);
-
-    public void AddArtistSong(int index) => AppServices.Playback.AddFrom(_artistSongs, index);
-
-    public void PlayNextArtistSong(int index) => AppServices.Playback.PlayNextFrom(_artistSongs, index);
+    private Track[] ShelfTracks(int shelf) => shelf >= 0 && shelf < _homeShelves.Length ? _homeShelves[shelf].Tracks : [];
 
     public void PlayArtistVideo(int index) => AppServices.Playback.PlayFrom(_artistVideos, index);
 
@@ -250,12 +208,12 @@ public class NavigationViewModel : ViewModelBase
         if (link is null || AppServices.Provider is not { } provider)
             return;
 
-        var entry = _stack[^1];
+        var entry = Current;
 
         _work.Run(Task.Run(() => provider.ArtistReleases(link)),
             releases =>
             {
-                if (_stack[^1] != entry || releases.Length == 0)
+                if (Current != entry || releases.Length == 0)
                     return;
 
                 var rows = releases.Select(Rows.FromEntity);
@@ -280,7 +238,7 @@ public class NavigationViewModel : ViewModelBase
     /// <summary>The song and its radio become the queue.</summary>
     public void StartRadio(string videoId)
     {
-        if (videoId.Length != 11 || TrackSource.IsDirect(videoId) || AppServices.Provider is not { } provider)
+        if (!TrackSource.IsVideoId(videoId) || AppServices.Provider is not { } provider)
             return;
 
         Message = Tr.T("radio.starting");
@@ -297,7 +255,7 @@ public class NavigationViewModel : ViewModelBase
 
         Working = true;
     }
-    
+
     /// <summary>Applies finished background work. QML calls it from a Timer while something loads.</summary>
     public void Poll()
     {
@@ -309,10 +267,10 @@ public class NavigationViewModel : ViewModelBase
 
     private void Show()
     {
-        var entry = _stack[^1];
+        var entry = Current;
         Section = _stack[0].Page;
         Page = entry.Page;
-        PageKey = entry.Page + ":" + entry.Id;
+        PageKey = entry.Key;
         CanBack = _stack.Count > 1;
         Title = "";
         Status = "";
@@ -324,9 +282,7 @@ public class NavigationViewModel : ViewModelBase
 
     private void Load(Entry entry)
     {
-        var key = entry.Page + ":" + entry.Id;
-
-        if (TryCached(key, entry.Page == "home" ? HomeTtl : Ttl, out var cached))
+        if (TryCached(entry.Key, entry.Page == "home" ? HomeTtl : Ttl, out var cached))
         {
             Apply(cached);
             return;
@@ -347,16 +303,16 @@ public class NavigationViewModel : ViewModelBase
 
         Status = Tr.T("status.loading");
 
-        switch (entry.Page)
+        Fetch(entry, async () => entry.Page switch
         {
-            case "home": Fetch(entry, key, async () => await provider.Home()); break;
-            case "album": Fetch(entry, key, async () => await provider.Album(entry.Id)); break;
-            case "collection": Fetch(entry, key, async () => await provider.Collection(entry.Id)); break;
-            case "artist": Fetch(entry, key, async () => await provider.Artist(entry.Id)); break;
-        }
+            "album" => await provider.Album(entry.Id),
+            "collection" => await provider.Collection(entry.Id),
+            "artist" => await provider.Artist(entry.Id),
+            _ => (PageData)await provider.Home()
+        });
     }
 
-    private void Fetch(Entry entry, string key, Func<Task<PageData>> call)
+    private void Fetch(Entry entry, Func<Task<PageData>> call)
     {
         _work.Run(Task.Run(call),
             value =>
@@ -364,14 +320,14 @@ public class NavigationViewModel : ViewModelBase
                 if (_cache.Count >= MaxCached)
                     _cache.Clear();
 
-                _cache[key] = (Now(), value);
+                _cache[entry.Key] = (Now(), value);
 
-                if (_stack[^1] == entry)
+                if (Current == entry)
                     Apply(value);
             },
             error =>
             {
-                if (_stack[^1] != entry)
+                if (Current != entry)
                     return;
 
                 Status = error is AuthExpiredException
@@ -407,7 +363,7 @@ public class NavigationViewModel : ViewModelBase
             layout = shelf.Entities.Length == 0 && shelf.Tracks.Length >= 4 ? "grid" : "cards",
             items = shelf.Tracks
                 .Select((t, i) => new { kind = "track", id = t.Id, index = i, title = t.Title, subtitle = t.Artist, art = t.ArtUrl })
-                .Concat(shelf.Entities.Select(e => new { kind = KindName(e.Kind), id = e.Id, index = -1, title = e.Title, subtitle = e.Subtitle, art = e.ArtUrl }))
+                .Concat(shelf.Entities.Select(e => new { kind = Rows.KindName(e.Kind), id = e.Id, index = -1, title = e.Title, subtitle = e.Subtitle, art = e.ArtUrl }))
                 .ToArray()
         }).ToArray();
 
@@ -416,14 +372,9 @@ public class NavigationViewModel : ViewModelBase
         Status = json.Length == 0 ? Tr.T("nav.noRecs") : "";
     }
 
-    private static string KindName(EntityKind kind) =>
-        kind switch { EntityKind.Artist => "artist", EntityKind.Playlist => "playlist", _ => "album" };
-
     private void ApplyCollection(TrackCollection collection)
     {
-        _collection = collection.Tracks;
         _collectionArtistId = collection.ArtistId;
-        Collection.Replace(collection.Tracks.Select(Rows.FromTrack));
         CollectionTitle = collection.Title;
         CollectionSubtitle = collection.Subtitle;
         CollectionArt = collection.ArtUrl;
@@ -431,20 +382,23 @@ public class NavigationViewModel : ViewModelBase
         CanOpenCollectionArtist = collection.ArtistId.Length > 0;
         Title = collection.Title;
 
+        // The rows go last: the header of the list appears with the title, and one that grows after the model reset
+        // is left above the visible area.
+        Collection.Show(collection.Tracks);
+
         if (collection.Title.Length > 0 && collection.Tracks.Length == 0)
             Status = Tr.T("list.empty");
     }
 
     private void ApplyArtist(ArtistPage artist)
     {
-        _artistSongs = artist.Songs;
         ArtistName = artist.Name;
         ArtistDescription = artist.Description;
         ArtistArt = artist.ArtUrl;
         _artist = artist;
         _artistVideos = artist.Videos;
         ArtistMonthly = artist.MonthlyAudience.Length > 0 ? Tr.F("artist.monthly", artist.MonthlyAudience) : "";
-        ArtistSongs.Replace(artist.Songs.Take(8).Select(t =>
+        ArtistSongs.Show(artist.Songs, artist.Songs.Take(8).Select(t =>
         {
             var row = Rows.FromTrack(t);
             if (artist.Plays.TryGetValue(t.Id, out var plays))

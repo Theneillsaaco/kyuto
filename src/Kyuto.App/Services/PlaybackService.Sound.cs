@@ -34,7 +34,7 @@ internal sealed partial class PlaybackService
     {
         var db = 0.0;
 
-        if (_prefs.Normalize && PlayQueue.current(_queue) is { } current && _loudness.TryGet(current.Value.Id) is { } measured)
+        if (_prefs.Normalize && CurrentTrack is { } current && _loudness.TryGet(current.Id) is { } measured)
             db = TrackLoudness.gainDb(measured);
 
         if (Math.Abs(db - _appliedGain) < 0.05)

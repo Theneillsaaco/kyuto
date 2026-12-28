@@ -21,7 +21,7 @@ internal sealed class PrefetchService(IMusicProvider? provider)
     public ResolvedStream? TryGet(string id)
     {
         lock (_gate)
-            return _cache.TryGetValue(id, out var stream) && Prefetch.isFresh(Now(), stream) ? stream : null;
+            return _cache.TryGet(id, out var stream) && Prefetch.isFresh(Now(), stream) ? stream : null;
     }
 
     /// <summary>The last request for this id failed a moment ago and it is not tried again yet.</summary>
@@ -29,13 +29,6 @@ internal sealed class PrefetchService(IMusicProvider? provider)
     {
         lock (_gate)
             return _failedAt.TryGetValue(id, out var at) && Now() - at < RetryAfterSeconds;
-    }
-
-    /// <summary>A request for this id is running.</summary>
-    public bool Resolving(string id)
-    {
-        lock (_gate)
-            return _inflight.Contains(id);
     }
 
     /// <summary>
@@ -60,7 +53,6 @@ internal sealed class PrefetchService(IMusicProvider? provider)
         lock (_gate)
         {
             _cache.Remove(id);
-            _order.Remove(id);
             _failedAt.Remove(id);
         }
     }
@@ -84,7 +76,7 @@ internal sealed class PrefetchService(IMusicProvider? provider)
 
                 if (_inflight.Contains(id))
                     continue;
-                if (_cache.TryGetValue(id, out var stream) && Prefetch.isFresh(now, stream))
+                if (_cache.TryGet(id, out var stream) && Prefetch.isFresh(now, stream))
                     continue;
                 if (_failedAt.TryGetValue(id, out var at) && now - at < RetryAfterSeconds)
                     continue;
@@ -109,16 +101,7 @@ internal sealed class PrefetchService(IMusicProvider? provider)
 
             lock (_gate)
             {
-                _cache[id] = stream;
-                _order.Remove(id);
-                _order.Add(id);
-
-                while (_order.Count > MaxEntries)
-                {
-                    _cache.Remove(_order[0]);
-                    _order.RemoveAt(0);
-                }
-
+                _cache.Set(id, stream);
                 _inflight.Remove(id);
                 _failedAt.Remove(id);
             }
@@ -149,8 +132,7 @@ internal sealed class PrefetchService(IMusicProvider? provider)
     private const long RetryAfterSeconds = 20; // after a failed resolve, leave that id alone for a while
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, ResolvedStream> _cache = [];
-    private readonly List<string> _order = []; // oldest first
+    private readonly RecentCache<string, ResolvedStream> _cache = new(MaxEntries);
     private readonly HashSet<string> _inflight = [];
     private readonly Dictionary<string, long> _failedAt = [];
     private string[] _wanted = [];
@@ -158,4 +140,3 @@ internal sealed class PrefetchService(IMusicProvider? provider)
 
     #endregion
 }
-

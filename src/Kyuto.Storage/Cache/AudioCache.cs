@@ -13,7 +13,7 @@ namespace Kyuto.Storage.Cache;
 /// least recently used out first, but never the ones <see cref="Protect"/> names (what plays now and next). Memory
 /// stays flat: a download streams to disk through one 80 KB buffer. Safe to call from any thread.
 /// </summary>
-public sealed class AudioCache : IDisposable
+public sealed partial class AudioCache : IDisposable
 {
     /// <summary>Goes up whenever a download ends (done or failed) or the cache changes.</summary>
     public int Version => Volatile.Read(ref _version);
@@ -33,7 +33,7 @@ public sealed class AudioCache : IDisposable
                 return (_files.Count, _files.Values.Sum(e => e.Bytes));
         }
     }
-    
+
     /// <summary>The path of a complete song, null when it is not cached. Counts as a use.</summary>
     public string? Get(string id)
     {
@@ -66,7 +66,7 @@ public sealed class AudioCache : IDisposable
         lock (_gate) 
             return _limit > 0 && _files.ContainsKey(id);
     }
-    
+
     /// <summary>A download of this song is queued or running.</summary>
     public bool IsPending(string id)
     {
@@ -93,19 +93,19 @@ public sealed class AudioCache : IDisposable
                     _failedAt.Remove(job.Id);
                 return drop;
             });
-            
+
             if (_activeId is { } active && !_rank.ContainsKey(active))
                 _active?.Cancel();
         }
     }
-    
+
     /// <summary>
     /// Downloads a song whose stream URL is known. Does nothing when the cache is off, the song is already here or
     /// on its way, or it failed a moment ago. Headers are "Name: value" lines, as the resolver gives them.
     /// </summary>
     public void Add(string id, string url, string[] headers)
     {
-        if (!Name.IsMatch(id) || url.Length == 0)
+        if (!VideoId.IsMatch(id) || url.Length == 0)
             return;
 
         lock (_gate)
@@ -117,15 +117,15 @@ public sealed class AudioCache : IDisposable
 
             _known.Add(id);
             _queue.Add(new Job(id, url, headers));
-            
+
             if (!_running)
             {
                 _running = true;
-                _ = WorkAsync();
+                _ = Task.Run(WorkAsync); // opening the file and the connection must not happen on the caller's thread (the Qt one)
             }
         }
     }
-    
+
     /// <summary>Drops one song (it would not play: the file is bad).</summary>
     public void Remove(string id)
     {
@@ -136,11 +136,11 @@ public sealed class AudioCache : IDisposable
             if (_files.Remove(id, out var entry))
                 path = entry.Path;
         }
-        
+
         TryDelete(path);
         Interlocked.Increment(ref _version);
     }
-    
+
     /// <summary>Changes the limit; 0 turns the cache off and empties it.</summary>
     public void SetLimit(int limit)
     {
@@ -149,62 +149,42 @@ public sealed class AudioCache : IDisposable
         lock (_gate)
         {
             _limit = CachePolicy.normalizeLimit(limit);
-
-            if (_limit == 0)
-            {
-                _queue.Clear();
-                _known.Clear();
-                _active?.Cancel();
-                paths = [.. _files.Values.Select(e => e.Path)];
-                _files.Clear();
-            }
-            else 
-                paths = TrimLocked();
+            paths = _limit == 0 ? EmptyLocked() : TrimLocked();
         }
-        
-        foreach (var path in paths)
-            TryDelete(path);
-        
+
+        Delete(paths);
         Interlocked.Increment(ref _version);
     }
-    
+
     /// <summary>Deletes every song. A song that plays right now keeps playing: the file is only unlinked.</summary>
     public void Clear()
     {
         List<string> paths;
 
         lock (_gate)
-        {
-            _queue.Clear();
-            _known.Clear();
-            _active?.Cancel();
-            paths = [.. _files.Values.Select(e => e.Path)];
-            _files.Clear();
-        }
-        
-        foreach (var path in paths)
-            TryDelete(path);
-        
+            paths = EmptyLocked();
+
+        Delete(paths);
         Interlocked.Increment(ref _version);
     }
-    
+
     public void Dispose()
     {
         lock (_gate)
         {
             if (_disposed)
                 return;
-            
+
             _disposed = true;
             _queue.Clear();
         }
-        
+
         try { _life.Cancel(); }
         catch { /* already gone */ }
     }
-    
+
     #region the worker
-    
+
     private async Task WorkAsync()
     {
         while (true)
@@ -219,8 +199,8 @@ public sealed class AudioCache : IDisposable
                     _running = false;
                     return;
                 }
-                
-                job = _queue.OrderBy(j => _rank.GetValueOrDefault(j.Id, int.MaxValue)).First();
+
+                job = _queue.MinBy(j => _rank.GetValueOrDefault(j.Id, int.MaxValue))!;
                 _queue.Remove(job);
 
                 cts = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
@@ -249,13 +229,13 @@ public sealed class AudioCache : IDisposable
                     _known.Remove(job.Id);
                     (_active, _activeId) = (null, null);
                 }
-                
+
                 cts.Dispose();
                 Interlocked.Increment(ref _version);
             }
         }
     }
-    
+
     /// <summary>The whole song into a temporary file, by ranges. Throws unless every byte the server promised arrived.</summary>
     private async Task<(string Temp, string? Type)> DownloadAsync(Job job, CancellationToken ct)
     {
@@ -334,7 +314,7 @@ public sealed class AudioCache : IDisposable
             throw;
         }
     }
-    
+
     private static void Apply(HttpRequestMessage request, string[] headers)
     {
         var hasAgent = false;
@@ -344,25 +324,25 @@ public sealed class AudioCache : IDisposable
             var colon = line.IndexOf(':');
             if (colon <= 0)
                 continue;
-            
+
             var name = line[..colon].Trim();
             var value = line[(colon + 1)..].Trim();
-            
+
             // never a cookie, and not what the request sets by itself
             if (name.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("Host", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("Range", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("Content-", StringComparison.OrdinalIgnoreCase))
                 continue;
-            
+
             hasAgent |= name.Equals("User-Agent", StringComparison.OrdinalIgnoreCase);
             request.Headers.TryAddWithoutValidation(name, value);
         }
-        
+
         if (!hasAgent)
             request.Headers.TryAddWithoutValidation("User-Agent", DefaultAgent);
     }
-    
+
     private void Install(string id, string temp, string? type)
     {
         var final = System.IO.Path.Combine(_dir, id + ExtensionFor(type));
@@ -386,31 +366,42 @@ public sealed class AudioCache : IDisposable
                 Log.Warn("cache", "could not keep " + id, ex);
                 return;
             }
-            
+
             _files[id] = new Entry(final, new FileInfo(final).Length, DateTime.UtcNow.Ticks);
             _failedAt.Remove(id);
             evicted = TrimLocked();
         }
-        
-        foreach (var path in evicted)
-            TryDelete(path);
+
+        Delete(evicted);
     }
-    
+
     #endregion
-    
+
+    /// <summary>Stops the downloads, forgets every song and returns their paths; the caller deletes them outside the lock.</summary>
+    private List<string> EmptyLocked()
+    {
+        _queue.Clear();
+        _known.Clear();
+        _active?.Cancel();
+
+        List<string> paths = [.. _files.Values.Select(e => e.Path)];
+        _files.Clear();
+        return paths;
+    }
+
     /// <summary>Forgets the songs the policy sends out and returns their paths; the caller deletes them outside the lock.</summary>
     private List<string> TrimLocked()
     {
         var gone = CachePolicy.evict(_limit, _rank.Keys, _files.Select(p => (p.Key, p.Value.Used)));
         List<string> paths = [];
-        
+
         foreach (var id in gone)
             if (_files.Remove(id, out var entry))
                 paths.Add(entry.Path);
-        
+
         return paths;
     }
-    
+
     /// <summary>Picks up what an earlier run left: complete songs are indexed, half downloads are deleted.</summary>
     private void Scan()
     {
@@ -421,32 +412,30 @@ public sealed class AudioCache : IDisposable
             var file = System.IO.Path.GetFileName(path);
             var id = System.IO.Path.GetFileNameWithoutExtension(file);
 
-            if (file.StartsWith(".part-", StringComparison.Ordinal) || !Name.IsMatch(id))
+            if (file.StartsWith(".part-", StringComparison.Ordinal) || !VideoId.IsMatch(id))
             {
                 stale.Add(path);
                 continue;
             }
-            
+
             var info = new FileInfo(path);
             if (info.Length == 0)
             {
                 stale.Add(path);
                 continue;
             }
-            
+
             _files[id] = new Entry(path, info.Length, info.LastWriteTimeUtc.Ticks);
         }
-        
-        foreach (var path in stale)
-            TryDelete(path);
 
-        List<string> paths;
-        lock (_gate) paths = TrimLocked();
-        
-        foreach (var path in paths)
-            TryDelete(path);
+        Delete(stale);
+
+        lock (_gate)
+            stale = TrimLocked();
+
+        Delete(stale);
     }
-    
+
     private static string ExtensionFor(string? contentType) => contentType?.ToLowerInvariant() switch
     {
         "audio/webm" or "video/webm" => ".webm",
@@ -455,23 +444,32 @@ public sealed class AudioCache : IDisposable
         "audio/ogg" => ".ogg",
         _ => ".bin"
     };
-    
+
+    private static void Delete(List<string> paths)
+    {
+        foreach (var path in paths)
+            TryDelete(path);
+    }
+
     private static void TryDelete(string? path)
     {
         if (string.IsNullOrEmpty(path))
             return;
-        
+
         try { File.Delete(path); }
         catch { /* already gone, or in use: the next scan cleans it */ }
     }
-    
+
     #region Fields
 
     private const long ChunkBytes = 10L << 20;
     private const long MaxFileBytes = 256L << 20; // a song is a few MB; this only stops a stream that never ends
     private static readonly TimeSpan JobTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
-    private static readonly Regex Name = new(@"^[A-Za-z0-9_-]{11}$", RegexOptions.Compiled);
+
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{11}\z")]
+    private static partial Regex VideoId { get; }
+
     private const string DefaultAgent =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 

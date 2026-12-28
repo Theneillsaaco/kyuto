@@ -37,22 +37,24 @@ public class PlaybackViewModel : ViewModelBase
     public string CurrentArt { get; private set => Set(ref field, value); } = "";
     /// <summary>"1.2M views · 45K likes" for the current track, "" while unknown.</summary>
     public string StatsText { get; private set => Set(ref field, value); } = "";
-    /// <summary>The numbers are being looked up, so the UI timer keeps polling.</summary>
     /// <summary>Only the views, short ("1.2M views"), for the line under the title.</summary>
     public string ViewsText { get; private set => Set(ref field, value); } = "";
+    /// <summary>The numbers are being looked up, so the UI timer keeps polling.</summary>
     public bool StatsPending { get; private set => Set(ref field, value); }
     public string RepeatMode { get; private set => Set(ref field, value); } = "off";
     public bool Shuffle { get; private set => Set(ref field, value); }
     /// <summary>0..100, restored from the last session.</summary>
-    public int Volume 
-    { 
-        get => field; 
-        set 
-        { 
-            if (EqualityComparer<int>.Default.Equals(field, value)) return;
+    public int Volume
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+
             Set(ref field, value);
             AppServices.Playback.SetVolume(value);
-        } 
+        }
     } = 100;
     public bool CanNext { get; private set => Set(ref field, value); }
     public bool CanPrevious { get; private set => Set(ref field, value); }
@@ -64,7 +66,7 @@ public class PlaybackViewModel : ViewModelBase
     public string SleepText { get; private set => Set(ref field, value); } = "";
 
     public void ChooseSleep(int minutes) => AppServices.Playback.ChooseSleepMinutes(minutes);
-    
+
     public void Toggle() => AppServices.Playback.Toggle();
     public void Next() => AppServices.Playback.Next();
     public void Previous() => AppServices.Playback.Previous();

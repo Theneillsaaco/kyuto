@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import "../Components"
 
 // An album, a playlist or a mix: a header with a color wash taken from the theme, the cover with a soft shadow,
@@ -28,9 +29,13 @@ Item {
     ScrollMemory { id: memory; view: list; key: root.nav.pageKey }
     Connections {
         target: root.nav.collection
-        function onModelReset() { memory.contentReady() }
+        function onModelReset() {
+            list.filling = true
+            filled.restart()
+            memory.contentReady()
+        }
     }
-    
+
     function tr(key) { return i18n ? i18n.t(key) : key }
 
     function stage(from) { return Math.min(Math.max((shown - from) / 0.35, 0), 1) }
@@ -44,17 +49,10 @@ Item {
         model: root.nav.collection
         ScrollBar.vertical: MScrollBar {}
 
-        // The rows come in one after the other when the list is filled.
-        populate: Transition {
-            SequentialAnimation {
-                PropertyAction { property: "opacity"; value: 0 }
-                PauseAnimation { duration: Math.min(ViewTransition.index, 10) * 28 }
-                ParallelAnimation {
-                    Anim { property: "opacity"; to: 1; type: Anim.DefaultEffects }
-                    Anim { property: "y"; from: ViewTransition.destination.y + 14; type: Anim.DefaultSpatial }
-                }
-            }
-        }
+        // The rows come in one after the other when the list is filled. Not a `populate` transition: it holds on to rows
+        // that the header pushes out of view while it runs, and leaves them drawn over the first ones.
+        property bool filling: false
+        Timer { id: filled; interval: 200; onTriggered: list.filling = false }
 
         header: Item {
             width: list.width
@@ -86,9 +84,13 @@ Item {
                     Layout.preferredHeight: 184
                     Layout.alignment: Qt.AlignVCenter
 
-                    // A soft shadow made of two translucent layers
-                    Rectangle { x: -2; y: 6; width: parent.width + 4; height: parent.height; radius: 24; color: "#000000"; opacity: 0.10 }
-                    Rectangle { x: 4; y: 12; width: parent.width - 8; height: parent.height; radius: 24; color: "#000000"; opacity: 0.08 }
+                    RectangularShadow {
+                        anchors.fill: parent
+                        offset.y: 8
+                        radius: 20
+                        blur: 24
+                        color: Qt.rgba(0, 0, 0, 0.2)
+                    }
 
                     Cover {
                         anchors.fill: parent
@@ -154,7 +156,7 @@ Item {
                             glyph: "play"
                             text: root.tr("action.play")
                             enabled: root.nav.collectionCount > 0
-                            onClicked: root.nav.playCollection(false)
+                            onClicked: root.nav.collection.playAll(false)
                         }
                         MButton {
                             kind: "tonal"
@@ -162,30 +164,32 @@ Item {
                             glyph: "shuffle"
                             text: root.tr("action.shuffle")
                             enabled: root.nav.collectionCount > 0
-                            onClicked: root.nav.playCollection(true)
+                            onClicked: root.nav.collection.playAll(true)
                         }
                     }
                 }
             }
         }
 
-        delegate: TrackItem {
-            required property int index
-            required property var model
+        delegate: SongRow {
+            id: song
+
+            property real entry: 1
+
             width: ListView.view.width
-            heading: model.title
-            supporting: model.artist
-            trailing: model.duration
-            artUrl: model.artUrl
-            videoId: model.videoId
-            showAdd: true
-            pickable: true
-            selecting: pick.active
-            picked: pick.has(index)
-            onPickToggled: pick.toggle(index)
-            onActivated: root.nav.playCollectionItem(index)
-            onAddRequested: root.nav.addCollectionItem(index)
-            onPlayNextRequested: root.nav.playNextCollectionItem(index)
+            tracks: root.nav.collection
+            picks: pick
+            opacity: entry
+            transform: Translate { y: (1 - song.entry) * 14 }
+            Component.onCompleted: if (list.filling) rise.start()
+
+            SequentialAnimation {
+                id: rise
+                PropertyAction { target: song; property: "entry"; value: 0 }
+                // the index turns -1 when the row is let go
+                PauseAnimation { duration: Math.max(0, Math.min(song.index, 10)) * 28 }
+                Anim { target: song; property: "entry"; to: 1; type: Anim.DefaultEffects }
+            }
         }
     }
 
@@ -267,35 +271,22 @@ Item {
                     glyph: "shuffle"
                     tip: root.tr("action.shuffle")
                     enabled: root.nav.collectionCount > 0
-                    onClicked: root.nav.playCollection(true)
+                    onClicked: root.nav.collection.playAll(true)
                 }
                 MIconButton {
                     glyph: "play"
                     tip: root.tr("action.play")
                     filled: true
                     enabled: root.nav.collectionCount > 0
-                    onClicked: root.nav.playCollection(false)
+                    onClicked: root.nav.collection.playAll(false)
                 }
             }
         }
     }
 
-    PickState { id: pick }
-    Connections {
-        target: root.nav.collection
-        function onModelReset() { pick.clear() }
-    }
+    PickState { id: pick; tracks: root.nav.collection }
 
-    SelectionBar {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
-        count: pick.count
-        onQueueRequested: { root.nav.addSelectedOfCollection(pick.json()); Window.window.toast(root.tr("queue.added")); pick.clear() }
-        onNextRequested: { root.nav.playNextSelectedOfCollection(pick.json()); Window.window.toast(root.tr("queue.addedNext")); pick.clear() }
-        onPlaylistRequested: { root.nav.stageSelectedOfCollection(pick.json()); Window.window.pickPlaylistStaged(); pick.clear() }
-        onCleared: pick.clear()
-    }
+    SelectionBar { picks: pick }
 
     SkeletonRows {
         anchors.top: parent.top
@@ -305,26 +296,8 @@ Item {
         visible: list.count === 0 && root.nav.working && !root.nav.failed
     }
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        width: parent.width - 48
+    PageNotice {
+        nav: root.nav
         visible: list.count === 0 && root.nav.status !== "" && (root.nav.failed || !root.nav.working)
-        spacing: 16
-
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: root.nav.status
-            color: root.theme ? root.theme.inkSurfaceVariant : "#49454F"
-            font.pixelSize: 14
-        }
-        MButton {
-            Layout.alignment: Qt.AlignHCenter
-            visible: root.nav.failed
-            kind: "tonal"
-            text: root.tr("action.retry")
-            onClicked: root.nav.retry()
-        }
     }
 }

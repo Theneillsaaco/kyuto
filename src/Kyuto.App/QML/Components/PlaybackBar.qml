@@ -32,13 +32,13 @@ Rectangle {
 
     signal coverClicked()
 
-    function tr(key) { return i18n ? i18n.t(key) : key }
-
-    function clock(seconds) {
-        const total = Math.max(0, Math.floor(seconds))
-        const rest = total % 60
-        return Math.floor(total / 60) + ":" + (rest < 10 ? "0" : "") + rest
+    component SleepItem: MMenuItem {
+        required property int minutes
+        text: root.tr("sleep.minutes").replace("{0}", minutes)
+        onTriggered: root.playback.chooseSleep(minutes)
     }
+
+    function tr(key) { return i18n ? i18n.t(key) : key }
 
     color: docked ? Qt.alpha(theme.surfaceContainerHighest, 0.94) : theme.surfaceContainerHigh
     radius: 32
@@ -51,23 +51,10 @@ Rectangle {
         anchors.bottomMargin: 10
         spacing: 0
 
-        RowLayout {
+        SeekBar {
             Layout.fillWidth: true
-            spacing: 8
-            Label { text: root.playback.positionText; color: root.theme.inkSurfaceVariant; font.pixelSize: 12; font.features: ({ "tnum": 1 }) }
-            MSlider {
-                Layout.fillWidth: true
-                from: 0
-                to: Math.max(1, root.playback.duration)
-                value: root.playback.position
-                enabled: root.playback.isLoaded && root.playback.duration > 0
-                expressive: true
-                playing: root.playback.isLoaded && !root.playback.paused && !root.playback.audioWaiting
-                valueLabel: root.clock(value)
-                hoverFormat: (v) => root.clock(v)
-                onChangedByUser: (v) => root.playback.seek(v)
-            }
-            Label { text: root.playback.durationText; color: root.theme.inkSurfaceVariant; font.pixelSize: 12; font.features: ({ "tnum": 1 }) }
+            playback: root.playback
+            theme: root.theme
         }
 
         RowLayout {
@@ -209,15 +196,11 @@ Rectangle {
                     enabled: root.playback.canPrevious
                     onClicked: root.playback.previous()
                 }
-                MIconButton {
-                    glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
-                    tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
-                    filled: true
+                PlayButton {
+                    playback: root.playback
                     containerSize: 48
                     wide: 1.35
-                    square: root.playback.isLoaded && !root.playback.paused
                     enabled: root.queue.count > 0
-                    onClicked: root.playback.toggle()
 
                     // The track is loading or filling its cache.
                     CircularProgress {
@@ -327,10 +310,10 @@ Rectangle {
 
                     MMenu {
                         id: sleepMenu
-                        MMenuItem { text: root.tr("sleep.minutes").replace("{0}", 15); onTriggered: root.playback.chooseSleep(15) }
-                        MMenuItem { text: root.tr("sleep.minutes").replace("{0}", 30); onTriggered: root.playback.chooseSleep(30) }
-                        MMenuItem { text: root.tr("sleep.minutes").replace("{0}", 45); onTriggered: root.playback.chooseSleep(45) }
-                        MMenuItem { text: root.tr("sleep.minutes").replace("{0}", 60); onTriggered: root.playback.chooseSleep(60) }
+                        SleepItem { minutes: 15 }
+                        SleepItem { minutes: 30 }
+                        SleepItem { minutes: 45 }
+                        SleepItem { minutes: 60 }
                         MMenuItem { visible: root.playback.sleepText !== ""; text: root.tr("sleep.off"); onTriggered: root.playback.chooseSleep(0) }
                     }
                 }

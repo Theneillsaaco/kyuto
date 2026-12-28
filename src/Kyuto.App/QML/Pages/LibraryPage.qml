@@ -18,11 +18,7 @@ Item {
 
     function tr(key) { return i18n ? i18n.t(key) : key }
 
-    PickState { id: pick }
-    Connections {
-        target: root.vm.tracks
-        function onModelReset() { pick.clear() }
-    }
+    PickState { id: pick; tracks: root.vm.tracks }
 
     MDialog {
         id: confirmDelete
@@ -135,7 +131,7 @@ Item {
                 kind: "tonal"
                 text: root.tr("action.shuffle")
                 enabled: root.vm.listCount > 0
-                onClicked: root.vm.playList(true)
+                onClicked: root.vm.tracks.playAll(true)
             }
             MIconButton {
                 glyph: "delete"
@@ -146,7 +142,7 @@ Item {
             MButton {
                 text: root.tr("action.play")
                 enabled: root.vm.listCount > 0
-                onClicked: root.vm.playList(false)
+                onClicked: root.vm.tracks.playAll(false)
             }
         }
 
@@ -195,7 +191,7 @@ Item {
             target: root.vm
             function onOpenListIdChanged() { filterField.clear() }
         }
-        
+
         ListView {
             id: tracksView
             Layout.fillWidth: true
@@ -204,23 +200,10 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             model: root.vm.tracks
             ScrollBar.vertical: MScrollBar {}
-            delegate: TrackItem {
-                required property int index
-                required property var model
+            delegate: SongRow {
                 width: ListView.view.width
-                heading: model.title
-                supporting: model.artist
-                trailing: model.duration
-                artUrl: model.artUrl
-                videoId: model.videoId
-                showAdd: true
-                pickable: true
-                selecting: pick.active
-                picked: pick.has(index)
-                onPickToggled: pick.toggle(index)
-                onActivated: root.vm.playListItem(index)
-                onAddRequested: root.vm.addListItem(index)
-                onPlayNextRequested: root.vm.playNextListItem(index)
+                tracks: root.vm.tracks
+                picks: pick
             }
             LoadingIndicator {
                 anchors.centerIn: parent
@@ -241,15 +224,5 @@ Item {
         }
     }
 
-    SelectionBar {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
-        visible: root.vm.openListId !== ""
-        count: pick.count
-        onQueueRequested: { root.vm.addSelected(pick.json()); Window.window.toast(root.tr("queue.added")); pick.clear() }
-        onNextRequested: { root.vm.playNextSelected(pick.json()); Window.window.toast(root.tr("queue.addedNext")); pick.clear() }
-        onPlaylistRequested: { root.vm.stageSelected(pick.json()); Window.window.pickPlaylistStaged(); pick.clear() }
-        onCleared: pick.clear()
-    }
+    SelectionBar { picks: pick; visible: opacity > 0 && root.vm.openListId !== "" }
 }

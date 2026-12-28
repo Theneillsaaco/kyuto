@@ -38,8 +38,8 @@ internal sealed partial class PlaybackService
 
         RefreshQueue(persist: false);
 
-        if (PlayQueue.current(_queue) is { } current)
-            SetCurrent(current.Value);
+        if (CurrentTrack is { } current)
+            SetCurrent(current);
 
         _restoreSeek = restored.Seconds;
         Position = _restoreSeek;

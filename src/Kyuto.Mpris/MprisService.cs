@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Kyuto.Core;
 using Mpris.DBus;
 using Tmds.DBus.Protocol;
 
@@ -10,7 +11,7 @@ namespace Kyuto.Mpris;
 /// a <see cref="MprisCommand"/> in a queue that the UI drains with <see cref="TryDequeue"/>. The UI pushes
 /// state with <see cref="Publish"/>.
 /// </summary>
-public class MprisService : IDisposable
+public sealed class MprisService : IDisposable
 {
     /// <summary>Connects and claims org.mpris.MediaPlayer2.kyuto (or a per-process name if that one is taken).</summary>
     public async Task StartAsync()
@@ -20,27 +21,27 @@ public class MprisService : IDisposable
         await connection.ConnectAsync();
         var handler = new Handler(this, connection);
         connection.AddMethodHandler(handler);
-        
+
         const string Name = "org.mpris.MediaPlayer2.kyuto";
         if (!await connection.TryRequestNameAsync(Name, RequestNameOptions.None))
             await connection.RequestNameAsync($"{Name}.instance{Environment.ProcessId}");
-        
+
         _connection = connection;
         _handler = handler;
     }
-    
+
     public bool TryDequeue(out MprisCommand command) => _commands.TryDequeue(out command);
-    
+
     /// <summary>Sets the state clients see; emits PropertiesChanged for what differs from the previous one.</summary>
     public void Publish(MprisState state)
     {
         var previous = Interlocked.Exchange(ref _state, state);
-        
+
         if (_connection is not { } connection || _handler is not { } handler)
             return;
 
         List<PlayerProperty> changed = [];
-        
+
         if (previous.Status != state.Status)
             changed.Add(PlayerProperty.PlaybackStatus);
         if (previous.Loop != state.Loop)
@@ -56,7 +57,7 @@ public class MprisService : IDisposable
         if (previous.CanGoPrevious != state.CanGoPrevious)
             changed.Add(PlayerProperty.CanGoPrevious);
         if (previous.CanPlay != state.CanPlay)
-            changed.Add(PlayerProperty.CanPlay);
+            changed.AddRange([PlayerProperty.CanPlay, PlayerProperty.CanPause]);
         if (previous.CanSeek != state.CanSeek)
             changed.Add(PlayerProperty.CanSeek);
         if (!SameMetadata(previous, state))
@@ -66,14 +67,14 @@ public class MprisService : IDisposable
 
         try
         {
-            connection.EmitPropertiesChanged(Root, handler, changed.ToArray());
+            connection.EmitPropertiesChanged(Root, handler, [.. changed]);
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("[mpris] " + ex.Message);
+            Log.Warn("mpris", "signal not sent", ex);
         }
     }
-    
+
     /// <summary>Tells clients the position jumped (a seek, or a restart of the track).</summary>
     public void Seeked(long positionMicros)
     {
@@ -86,21 +87,21 @@ public class MprisService : IDisposable
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("[mpris] " + ex.Message);
+            Log.Warn("mpris", "signal not sent", ex);
         }
     }
-    
+
     public void Dispose()
     {
         _handler = null;
         _connection?.Dispose();
         _connection = null;
     }
-    
+
     private static bool SameMetadata(MprisState a, MprisState b) =>
         a.TrackKey == b.TrackKey && a.Title == b.Title && a.Album == b.Album && a.ArtUrl == b.ArtUrl
         && a.LengthMicros == b.LengthMicros && a.Artists.SequenceEqual(b.Artists);
-    
+
     /// <summary>"/org/mpris/MediaPlayer2/Track/&lt;key&gt;" with only the characters an object path allows.</summary>
     private static string TrackPath(string key)
     {
@@ -108,7 +109,7 @@ public class MprisService : IDisposable
         var safe = new string([.. key.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_')]);
         return "/org/mpris/MediaPlayer2/Track/" + (safe.Length > 120 ? safe[..120] : safe);
     }
-    
+
     private sealed class Handler(MprisService owner, DBusConnection connection) : DBusHandler(connection, Root, handlesChildPaths: false, handleOnCapturedContext: false), IMediaPlayer2Handler, IMediaPlayer2Properties, IPlayerHandler, IPlayerProperties
     {
         private MprisState State => owner._state;
@@ -121,8 +122,8 @@ public class MprisService : IDisposable
         public bool CanSetFullscreen => false;
         public bool Fullscreen { get => false; set { } }
         public bool HasTrackList => false;
-        public string Identity => owner._identity;
-        public string DesktopEntry => "";
+        public string Identity => "Kyuto";
+        public string DesktopEntry => owner._desktopEntry; // the .desktop file: where shells take the icon from
         public string[] SupportedUriSchemes => ["http", "https"];
         public string[] SupportedMimeTypes => [];
 
@@ -141,7 +142,7 @@ public class MprisService : IDisposable
         public bool CanGoNext => State.CanGoNext;
         public bool CanGoPrevious => State.CanGoPrevious;
         public bool CanPlay => State.CanPlay;
-        public bool CanPause => !State.CanPlay;
+        public bool CanPause => State.CanPlay;
         public bool CanSeek => State.CanSeek;
         public bool CanControl => true;
 
@@ -185,7 +186,7 @@ public class MprisService : IDisposable
             // The spec says to ignore it when it names a track that is no longer the current one.
             if (trackId.ToString() == TrackPath(State.TrackKey))
                 Send(new Cmd.SeekTo(position));
-    
+
             return default;
         }
 
@@ -199,19 +200,20 @@ public class MprisService : IDisposable
         ValueTask IPlayerHandler.HandleGetAllPropertiesAsync(IPlayerHandler.GetAllPropertiesContext context) => context.Handle(this);
         ValueTask IPlayerHandler.HandleSetPropertyAsync(IPlayerHandler.SetPropertyContext context) => context.Handle(this);
     }
-    
+
     #region Fields
 
     private const string Root = "/org/mpris/MediaPlayer2";
     private const string NoTrack = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
 
-    private readonly string _identity;
+    private readonly string _desktopEntry;
     private readonly ConcurrentQueue<MprisCommand> _commands = new();
     private MprisState _state = MprisState.Idle;
     private Handler? _handler;
     private DBusConnection? _connection;
 
-    public MprisService(string identity = "Kyuto") => _identity = identity;
-    
+    /// <param name="desktopEntry">The name of the installed .desktop file, without the extension.</param>
+    public MprisService(string desktopEntry = "kyuto") => _desktopEntry = desktopEntry;
+
     #endregion
 }

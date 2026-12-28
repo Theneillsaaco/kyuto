@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP=io.github.Theneillsaaco.Kyuto
-KDE=6.11
+KDE=6.12
 FDO=26.08
 
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo

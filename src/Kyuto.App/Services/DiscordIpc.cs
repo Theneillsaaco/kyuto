@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Text.Json;
 using Kyuto.Core;
@@ -11,8 +10,7 @@ namespace Kyuto.App.Services;
 internal sealed class DiscordRejectedException(string message) : IOException(message);
 
 /// <summary>
-/// One connection to the Discord client on this computer (its local "IPC": a Unix socket on Linux and macOS, a named
-/// pipe on Windows). Each message is a frame: an int32 opcode, an int32 length and that many bytes of JSON.
+/// One connection to the Discord client on this computer (its local "IPC", a Unix socket). Each message is a frame: an int32 opcode, an int32 length and that many bytes of JSON.
 /// The first one says which application we are (the handshake), then <see cref="SetActivityAsync"/> sets or clears the
 /// card. A reader task answers Discord's pings and notices when the connection goes away (<see cref="Lost"/>).
 /// </summary>
@@ -93,56 +91,26 @@ internal sealed class DiscordIpc : IDisposable
     /// </summary>
     private static IEnumerable<string> Endpoints()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            for (var i = 0; i < 10; i++)
-                yield return $"discord-ipc-{i}"; // the pipe name, under \\.\pipe\
-
-            yield break;
-        }
-
-        var roots = new[]
-            {
-                Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"),
-                Environment.GetEnvironmentVariable("TMPDIR"),
-                Environment.GetEnvironmentVariable("TMP"),
-                Environment.GetEnvironmentVariable("TEMP"),
-                "/tmp"
-            }
-            .Where(root => !string.IsNullOrEmpty(root))
-            .Distinct()
-            .ToArray();
+        string[] roots =
+        [
+            .. ((string[])["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"])
+                .Select(Environment.GetEnvironmentVariable)
+                .Append("/tmp")
+                .OfType<string>()
+                .Where(root => root.Length > 0)
+                .Distinct()
+        ];
 
         string[] folders = ["", "app/com.discordapp.Discord", "app/com.discordapp.DiscordCanary", "snap.discord", "snap.discord-canary"];
 
         for (var i = 0; i < 10; i++)
             foreach (var root in roots)
                 foreach (var folder in folders)
-                    yield return Path.Combine(root!, folder, $"discord-ipc-{i}");
+                    yield return Path.Combine(root, folder, $"discord-ipc-{i}");
     }
 
     private static async Task<Stream?> OpenAsync(string endpoint, CancellationToken ct)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            var pipe = new NamedPipeClientStream(".", endpoint, PipeDirection.InOut, PipeOptions.Asynchronous);
-            try
-            {
-                await pipe.ConnectAsync(250, ct);
-                return pipe;
-            }
-            catch (TimeoutException)
-            {
-                pipe.Dispose();
-                return null; // no Discord on this pipe
-            }
-            catch
-            {
-                pipe.Dispose();
-                throw;
-            }
-        }
-
         if (!Path.Exists(endpoint))
             return null;
 

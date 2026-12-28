@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Kyuto.App.Services;
 using Kyuto.Audio.Mpv;
 using Kyuto.Core;
@@ -68,7 +69,7 @@ internal static class AppServices
 
             var netease = new NetEaseClient();
             Lyrics = new LyricsService(
-                [.. new ILyricsSource?[] { Provider, new LrclibClient(), netease, new KugouClient() }.OfType<ILyricsSource>()],
+                [.. ((ILyricsSource?[])[Provider, new LrclibClient(), netease, new KugouClient()]).OfType<ILyricsSource>()],
                 id => Db?.GetLyrics(id),
                 (id, kind, source, body) => Db?.SaveLyrics(id, kind, source, body),
                 Settings.Get,
@@ -92,8 +93,9 @@ internal static class AppServices
             LoudnessLookup = new LoudnessService(Provider, () => Account?.SignedIn == true);
             Prefetcher = new PrefetchService(Provider);
             Stats = new StatsService(Provider);
-            Notifier = OperatingSystem.IsLinux() ? new DesktopNotifier() : null;
-            Playback = new PlaybackService(Engine, Db, Scrobble, Prefetcher, Status, Prefs, AutoplayFeed, LoudnessLookup, Account, Cache, Notifier, RichPresence, DiscordSettings);
+            Notifier = new DesktopNotifier();
+            Playback = new PlaybackService(Engine, Db, Scrobble, Prefetcher, Status, Prefs, AutoplayFeed, LoudnessLookup,
+                Account, Cache, Notifier, RichPresence, DiscordSettings);
             Playback.Restore();
             Playback.ApplyStartupSound();
             Playback.StartMpris();
@@ -117,15 +119,15 @@ internal static class AppServices
     {
         if (!_started || Interlocked.Exchange(ref _shutdown, 1) == 1)
             return;
-    
+
         // If anything below hangs (mpv waiting on the network, for instance), the process dies anyway.
         new Thread(() =>
         {
             Thread.Sleep(4000);
             Log.Warn("app", "shutdown took too long, killing the process");
-            System.Diagnostics.Process.GetCurrentProcess().Kill(true);
+            Process.GetCurrentProcess().Kill(); // only itself: .NET refuses to kill a tree that contains the caller
         }) { IsBackground = true }.Start();
-    
+
         Step("playback", () => Playback.Shutdown());
         Step("scrobble", () => Scrobble?.Dispose());
         Step("discord", () => RichPresence?.Dispose()); // closing the connection takes the card off Discord
@@ -164,6 +166,11 @@ internal static class AppServices
     public static PlaybackPrefs Prefs { get; private set; } = null!;
     public static AutoplayService AutoplayFeed { get; private set; } = null!;
     public static LoudnessService LoudnessLookup { get; private set; } = null!;
+    /// <summary>
+    /// The name of the installed .desktop file. Wayland uses it as the app_id (window rules) and shells to find the
+    /// icon. The Nix package installs kyuto.desktop, the Flatpak one is named after its app id.
+    /// </summary>
+    public static string DesktopEntry { get; } = Environment.GetEnvironmentVariable("FLATPAK_ID") ?? "kyuto";
     public static DesktopNotifier? Notifier { get; private set; }
     public static DiscordPrefs DiscordSettings { get; private set; } = null!;
     /// <summary>The Discord Rich Presence connection. Safe from any thread.</summary>

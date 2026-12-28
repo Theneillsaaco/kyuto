@@ -33,18 +33,25 @@ internal sealed class DiscordPresenceService : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _loop;
 
+    // Shared with the callers, under the lock.
     private bool _enabled;
     private string _clientId = "";
-    private string _rejectedId = "";             // the Application ID Discord refused, not tried again until it changes
-    private PresenceActivity? _want;             // what should be on Discord
-    private PresenceActivity? _sent;             // what is on Discord (or on its way); null: nothing
+    private string _rejectedId = ""; // the Application ID Discord refused, not tried again until it changes
+    private PresenceActivity? _want; // what should be on Discord
+    private PresenceActivity? _sent; // what is on Discord (or on its way); null: nothing
+
     private volatile bool _connected;
-    private int _state = (int)DiscordState.Off;
+    private volatile DiscordState _state = DiscordState.Off;
     private volatile string _user = "";
+
+    // Only touched by the loop.
+    private DiscordIpc? _ipc;
+    private DateTime _nextTry = DateTime.MinValue;
+    private DateTime _lastSend = DateTime.MinValue;
 
     public DiscordPresenceService() => _loop = Task.Run(() => RunAsync(_stop.Token));
 
-    public DiscordState State => (DiscordState)Volatile.Read(ref _state);
+    public DiscordState State => _state;
 
     /// <summary>The Discord user the card belongs to while <see cref="DiscordState.Connected"/>.</summary>
     public string User => _user;
@@ -56,10 +63,7 @@ internal sealed class DiscordPresenceService : IDisposable
         {
             _enabled = enabled;
             if (clientId != _clientId)
-            {
-                _clientId = clientId;
-                _rejectedId = "";
-            }
+                (_clientId, _rejectedId) = (clientId, "");
         }
 
         Wake();
@@ -72,8 +76,7 @@ internal sealed class DiscordPresenceService : IDisposable
         {
             _want = activity;
 
-            var onDiscord = activity is null ? _sent is null : _sent is not null && Presence.similar(activity, _sent);
-            if (onDiscord || !_connected)
+            if (!_connected || Same(activity, _sent))
                 return; // nothing to send, or the loop is waiting to find Discord and will send it when it does
         }
 
@@ -88,137 +91,21 @@ internal sealed class DiscordPresenceService : IDisposable
         catch (Exception ex) { Log.Debug("discord", "stop: " + ex.Message); }
     }
 
+    private static bool Same(PresenceActivity? a, PresenceActivity? b) =>
+        a is null || b is null ? ReferenceEquals(a, b) : Presence.similar(a, b);
+
     private void Wake()
     {
         try { _wake.Release(); }
         catch (SemaphoreFullException) { /* already told */ }
-        catch (ObjectDisposedException) { /* shutting down */ }
     }
-
-    private void SetState(DiscordState state) => Volatile.Write(ref _state, (int)state);
 
     private async Task RunAsync(CancellationToken ct)
     {
-        DiscordIpc? ipc = null;
-        var nextTry = DateTime.MinValue;
-        var lastSend = DateTime.MinValue;
-
-        void Drop()
-        {
-            ipc?.Dispose();
-            ipc = null;
-            _connected = false;
-            lock (_gate)
-                _sent = null; // a new connection starts with no card
-        }
-
         try
         {
             while (!ct.IsCancellationRequested)
-            {
-                bool enabled;
-                string clientId;
-                string rejected;
-                PresenceActivity? want;
-                lock (_gate)
-                {
-                    (enabled, clientId, rejected, want) = (_enabled, _clientId, _rejectedId, _want);
-                }
-
-                var delay = Timeout.InfiniteTimeSpan;
-                var sentNow = false;
-                var now = DateTime.UtcNow;
-
-                if (!enabled || clientId.Length == 0 || clientId == rejected)
-                {
-                    Drop();
-                    SetState(!enabled ? DiscordState.Off : clientId.Length == 0 ? DiscordState.NoClientId : DiscordState.InvalidId);
-                }
-                else
-                {
-                    if (ipc is { Closed: true })
-                    {
-                        Log.Info("discord", "connection ended");
-                        Drop();
-                        nextTry = now; // Discord may just have restarted
-                    }
-
-                    if (ipc is null && now >= nextTry)
-                    {
-                        try
-                        {
-                            ipc = await DiscordIpc.ConnectAsync(clientId, ct);
-                        }
-                        catch (DiscordRejectedException ex) when (!ct.IsCancellationRequested)
-                        {
-                            Log.Warn("discord", "Application ID refused: " + ex.Message);
-                            lock (_gate)
-                                _rejectedId = clientId;
-                            continue;
-                        }
-
-                        if (ipc is null)
-                        {
-                            nextTry = DateTime.UtcNow + RetryEvery;
-                        }
-                        else
-                        {
-                            Log.Info("discord", "connected as " + ipc.User);
-                            _user = ipc.User;
-                            ipc.Lost += Wake;
-                            _connected = true;
-                            lock (_gate)
-                                _sent = null;
-                        }
-                    }
-
-                    if (ipc is null)
-                    {
-                        SetState(DiscordState.Waiting);
-                        delay = nextTry > DateTime.UtcNow ? nextTry - DateTime.UtcNow : TimeSpan.Zero;
-                    }
-                    else
-                    {
-                        SetState(DiscordState.Connected);
-
-                        PresenceActivity? sent;
-                        lock (_gate)
-                            sent = _sent;
-
-                        var differs = want is null ? sent is not null : sent is null || !Presence.similar(want, sent);
-                        if (differs)
-                        {
-                            var wait = lastSend + MinGap - now;
-                            if (wait > TimeSpan.Zero)
-                            {
-                                delay = wait;
-                            }
-                            else
-                            {
-                                try
-                                {
-                                    await ipc.SetActivityAsync(want, ct);
-                                    lock (_gate)
-                                        _sent = want;
-                                    lastSend = DateTime.UtcNow;
-                                    sentNow = true;
-                                }
-                                catch (Exception ex) when (!ct.IsCancellationRequested)
-                                {
-                                    Log.Warn("discord", "could not set the activity", ex);
-                                    Drop();
-                                    nextTry = DateTime.UtcNow + RetryEvery;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (sentNow)
-                    continue; // the card may have changed again while it was being sent
-
-                await _wake.WaitAsync(delay, ct);
-            }
+                await _wake.WaitAsync(await StepAsync(ct), ct);
         }
         catch (OperationCanceledException)
         {
@@ -230,7 +117,125 @@ internal sealed class DiscordPresenceService : IDisposable
         }
         finally
         {
-            ipc?.Dispose(); // closing the connection also takes the card off Discord
+            Drop(); // closing the connection also takes the card off Discord
         }
+    }
+
+    /// <summary>Does what is due now (connect, send, disconnect) and says how long to sleep unless something changes.</summary>
+    private async Task<TimeSpan> StepAsync(CancellationToken ct)
+    {
+        bool enabled;
+        string clientId, rejected;
+
+        lock (_gate)
+            (enabled, clientId, rejected) = (_enabled, _clientId, _rejectedId);
+
+        if (!enabled || clientId.Length == 0 || clientId == rejected)
+        {
+            Drop();
+            _state = !enabled ? DiscordState.Off : clientId.Length == 0 ? DiscordState.NoClientId : DiscordState.InvalidId;
+            return Timeout.InfiniteTimeSpan;
+        }
+
+        if (_ipc is { Closed: true })
+        {
+            Log.Info("discord", "connection ended");
+            Drop();
+            _nextTry = DateTime.MinValue; // Discord may just have restarted
+        }
+
+        if (_ipc is null && DateTime.UtcNow >= _nextTry)
+            await ConnectAsync(clientId, ct);
+
+        if (_ipc is null)
+        {
+            lock (_gate)
+                if (_rejectedId == clientId)
+                    return TimeSpan.Zero; // refused: the next step shows it
+
+            _state = DiscordState.Waiting;
+            return Until(_nextTry);
+        }
+
+        _state = DiscordState.Connected;
+        return await SendAsync(_ipc, ct);
+    }
+
+    private async Task ConnectAsync(string clientId, CancellationToken ct)
+    {
+        try
+        {
+            _ipc = await DiscordIpc.ConnectAsync(clientId, ct);
+        }
+        catch (DiscordRejectedException ex) when (!ct.IsCancellationRequested)
+        {
+            Log.Warn("discord", "Application ID refused: " + ex.Message);
+            lock (_gate)
+                _rejectedId = clientId;
+            return;
+        }
+
+        if (_ipc is not { } ipc)
+        {
+            _nextTry = DateTime.UtcNow + RetryEvery;
+            return;
+        }
+
+        Log.Info("discord", "connected as " + ipc.User);
+        _user = ipc.User;
+        _connected = true;
+
+        ipc.Lost += Wake;
+        if (ipc.Closed) // it went away before anyone listened: nothing else would tell
+            Wake();
+    }
+
+    /// <summary>Sends the wanted card when it differs from the one on Discord, never two within <see cref="MinGap"/>.</summary>
+    private async Task<TimeSpan> SendAsync(DiscordIpc ipc, CancellationToken ct)
+    {
+        PresenceActivity? want;
+
+        lock (_gate)
+        {
+            want = _want;
+            if (Same(want, _sent))
+                return Timeout.InfiniteTimeSpan;
+        }
+
+        if (Until(_lastSend + MinGap) is var wait && wait > TimeSpan.Zero)
+            return wait;
+
+        try
+        {
+            await ipc.SetActivityAsync(want, ct);
+            lock (_gate)
+                _sent = want;
+            _lastSend = DateTime.UtcNow;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Log.Warn("discord", "could not set the activity", ex);
+            Drop();
+            _nextTry = DateTime.UtcNow + RetryEvery;
+        }
+
+        return TimeSpan.Zero; // look again: the card may have changed while it was being sent
+    }
+
+    private void Drop()
+    {
+        _ipc?.Dispose();
+        _ipc = null;
+        _connected = false;
+
+        lock (_gate)
+            _sent = null; // a new connection starts with no card
+    }
+
+    /// <summary>How long from now until a moment, zero when it has passed.</summary>
+    private static TimeSpan Until(DateTime moment)
+    {
+        var now = DateTime.UtcNow;
+        return moment > now ? moment - now : TimeSpan.Zero;
     }
 }

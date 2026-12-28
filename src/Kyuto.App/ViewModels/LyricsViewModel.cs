@@ -2,6 +2,7 @@ using System.Globalization;
 using Kyuto.App.Models;
 using Kyuto.App.Services;
 using Kyuto.App.ViewModels.Base;
+using Kyuto.Core;
 using Kyuto.Core.Localization;
 using Kyuto.Core.Lyrics;
 
@@ -33,7 +34,7 @@ public class LyricsViewModel : ViewModelBase
             Message = MessageFor(State);
             ShowOffset(Offset);
             ShowNudgeLabels();
-            if (ExtraMode is "translation" or "both") 
+            if (ExtraMode is "translation" or "both")
                 Retry();
         };
     }
@@ -61,12 +62,11 @@ public class LyricsViewModel : ViewModelBase
     public string SoonerText { get; private set => Set(ref field, value); } = "−0.5";
     public string LaterText { get; private set => Set(ref field, value); } = "+0.5";
 
-    
     /// <summary>QML tells the view model whether the panel is open.</summary>
     public void PanelShown(bool shown)
     {
         _shown = shown;
-        Kyuto.Core.Log.Info("lyrics", shown ? "panel opened" : "panel closed");
+        Log.Info("lyrics", shown ? "panel opened" : "panel closed");
         if (shown)
             Poll();
     }
@@ -75,7 +75,7 @@ public class LyricsViewModel : ViewModelBase
     public void Poll()
     {
         try { PollCore(); }
-        catch (Exception ex) { Kyuto.Core.Log.Error("lyrics", "poll", ex); }
+        catch (Exception ex) { Log.Error("lyrics", "poll", ex); }
     }
 
     private void PollCore()
@@ -116,7 +116,7 @@ public class LyricsViewModel : ViewModelBase
     public void GrowText() => ChangeFontSize(2);
 
     public void ShrinkText() => ChangeFontSize(-2);
-    
+
     public void ChooseExtra(string mode)
     {
         AppServices.Lyrics.SaveExtra(mode);
@@ -176,7 +176,7 @@ public class LyricsViewModel : ViewModelBase
         var b = translation is not null && i < translation.Length ? translation[i] : "";
         return a.Length > 0 && b.Length > 0 ? a + "\n" + b : a + b;
     }
-    
+
     private void ChangeOffset(double seconds)
     {
         if (_requested.Length == 0)
@@ -198,7 +198,7 @@ public class LyricsViewModel : ViewModelBase
         FontSize = Math.Clamp(FontSize + step, LyricsService.MinFontSize, LyricsService.MaxFontSize);
         AppServices.Lyrics.SaveFontSize(FontSize);
     }
-    
+
     private void ShowNudgeLabels()
     {
         var d = I18n.decimalSeparator();

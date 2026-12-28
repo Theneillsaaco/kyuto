@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.ComponentModel;
 using System.Text.Json;
 using Kyuto.Core.Contracts;
 
@@ -39,37 +38,44 @@ internal static class SidecarProtocol
             for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
             {
                 var candidate = Path.Combine(dir.FullName, "sidecar", "ytm", "server.py");
-                if (File.Exists(candidate)) 
+                if (File.Exists(candidate))
                     return candidate;
             }
-        
+
         throw new FileNotFoundException("sidecar/ytm/server.py not found; set KYUTO_SIDECAR to its path or KYUTO_SIDECAR_DIR to its folder");
     }
-    
+
     public static string Request(long id, string method, object args) =>
         JsonSerializer.Serialize(new { id, method, @params = args });
-    
+
+    /// <summary>
+    /// Gives a reply line to whoever waits for its id. A line that is not a reply is ignored; a reply that is missing
+    /// something fails its request instead of leaving it waiting for the timeout.
+    /// </summary>
     public static void Dispatch(string line, ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> pending)
     {
-        try
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(line); }
+        catch (JsonException) { return; } // not ours
+
+        using (doc)
         {
-            using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
-            
-            if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.Number)
+
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out var id)
+                || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var key) || !pending.TryRemove(key, out var waiting))
                 return;
-            if (!pending.TryRemove(idEl.GetInt64(), out var tcs))
-                return;
-            if (root.GetProperty("ok").GetBoolean())
+
+            if (JsonRead.IsTrue(root, "ok") && root.TryGetProperty("result", out var result))
             {
-                tcs.TrySetResult(root.GetProperty("result").Clone());
+                waiting.TrySetResult(result.Clone());
                 return;
             }
-            
-            var error = root.GetProperty("error").GetString() ?? "error";
-            var authProblem = root.TryGetProperty("code", out var code) && code.GetString() is "auth_expired" or "auth_required";
-            tcs.TrySetException(authProblem ? new AuthExpiredException(error) : new InvalidOperationException(error));
+
+            var error = JsonRead.Text(root, "error") is { Length: > 0 } text ? text : "error";
+            waiting.TrySetException(JsonRead.Text(root, "code") is "auth_expired" or "auth_required"
+                ? new AuthExpiredException(error)
+                : new InvalidOperationException(error));
         }
-        catch (JsonException) { /* not ours: ignore */ }
     }
 }

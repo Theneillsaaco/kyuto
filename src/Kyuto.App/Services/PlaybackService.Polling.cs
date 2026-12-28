@@ -42,10 +42,10 @@ internal sealed partial class PlaybackService
             if (TryFallback())
                 return;
 
-            if (PlayQueue.current(_queue) is { } failed)
+            if (CurrentTrack is { } failed)
             {
-                _prefetch.Forget(failed.Value.Id); // so pressing play resolves it again instead of reusing the dead URL
-                _cache?.Remove(failed.Value.Id);
+                _prefetch.Forget(failed.Id); // so pressing play resolves it again instead of reusing the dead URL
+                _cache?.Remove(failed.Id);
             }
 
             IsLoaded = false;
@@ -127,8 +127,7 @@ internal sealed partial class PlaybackService
 
     private void OnTrackEnded()
     {
-        var next = PlayQueue.advance(_queue);
-        if (next is not null)
+        if (PlayQueue.advance(_queue) is { } next)
         {
             _queue = next.Value;
             PlayCurrent();
@@ -139,11 +138,11 @@ internal sealed partial class PlaybackService
         IsLoaded = false;
         Position = 0;
 
-        if (_prefs.AutoPlay && Autoplay.wanted(_queue) && PlayQueue.current(_queue) is { } last)
+        if (_prefs.AutoPlay && Autoplay.wanted(_queue) && CurrentTrack is { } last)
         {
             _waitingAutoplay = true;
             _status.Text = Tr.T("status.autoplay");
-            _autoplay.Request(last.Value.Id);
+            _autoplay.Request(last.Id);
             ApplyAutoplay(); // already known: goes on at once; otherwise the poll picks the answer up
         }
         else
@@ -160,8 +159,7 @@ internal sealed partial class PlaybackService
         _queuedNextId = null;
         _audioOverride = null;
 
-        var next = PlayQueue.advance(_queue);
-        if (next is null || PlayQueue.current(next.Value) is not { } current)
+        if (PlayQueue.advance(_queue) is not { } next || PlayQueue.current(next.Value) is not { } current)
             return;
 
         _queue = next.Value;
@@ -182,10 +180,9 @@ internal sealed partial class PlaybackService
     /// </summary>
     private bool TryFallback()
     {
-        if (!_viaPrefetch || PlayQueue.current(_queue) is not { } current || TrackSource.IsDirect(current.Value.Id))
+        if (!_viaPrefetch || CurrentTrack is not { } t || TrackSource.IsDirect(t.Id))
             return false;
 
-        var t = current.Value;
         Log.Warn("playback", "direct stream failed, using the yt-dlp route");
         _cache?.Remove(t.Id);
         _prefetch.Forget(t.Id);

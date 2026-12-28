@@ -1,5 +1,3 @@
-using Qt.Bridge.Models;
-
 namespace Kyuto.App.Models;
 
 /// <summary>
@@ -19,21 +17,4 @@ public class EntityRow
     public string ArtUrl { get; set; } = "";
 }
 
-public class EntityListModel : ListModel<EntityRow>
-{
-    private List<EntityRow> _rows = new();
-
-    private static readonly EntityRow Empty = new();
-
-    public override int ItemCount() => _rows.Count;
-
-    public override EntityRow Data(int index) => index >= 0 && index < _rows.Count ? _rows[index] : Empty;
-
-    [Qt.Ignore]
-    public void Replace(IEnumerable<EntityRow> rows)
-    {
-        BeginResetModel();
-        try { _rows = rows.ToList(); }
-        finally { EndResetModel(); }
-    }
-}
+public class EntityListModel : RowListModel<EntityRow>;

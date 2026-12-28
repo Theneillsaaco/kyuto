@@ -105,22 +105,11 @@ Rectangle {
                         anchors.centerIn: parent
                         spacing: 10
 
-                        Repeater {
-                            model: 3
-
-                            Rectangle {
-                                required property int index
-                                // 3 s left: no dot lit yet; the dots light up as the time runs out
-                                readonly property bool lit: root.vm.countdown <= 3 - index
-                                width: 10
-                                height: 10
-                                radius: 5
-                                color: root.theme ? root.theme.primary : "#6750A4"
-                                opacity: lit ? 1 : 0.3
-                                scale: lit ? 1.15 : 0.85
-                                Behavior on opacity { Anim { type: Anim.FastEffects } }
-                                Behavior on scale { Anim { type: Anim.FastSpatial } }
-                            }
+                        CountdownDots {
+                            anchors.verticalCenter: parent.verticalCenter
+                            seconds: root.vm.countdown
+                            dot: 10
+                            color: root.theme ? root.theme.primary : "#6750A4"
                         }
 
                         Label {

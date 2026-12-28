@@ -1,6 +1,21 @@
 <Project>
+    <!-- Shared by every project. The versions of the packages are in Directory.Packages.props. -->
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <Nullable Condition="'$(MSBuildProjectExtension)' == '.csproj'">enable</Nullable>
+        <ImplicitUsings Condition="'$(MSBuildProjectExtension)' == '.csproj'">enable</ImplicitUsings>
+        <!-- Kyuto.Core brings FSharp.Core to everyone, at the version of Directory.Packages.props. -->
+        <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+    </PropertyGroup>
+
     <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
-    	<TieredPGO>true</TieredPGO>
         <Features>$(Features);runtime-async=on</Features>
     </PropertyGroup>
+
+    <!-- Kyuto only runs on Linux: file modes, D-Bus and the XDG folders are used without asking which system it is. -->
+    <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+        <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+            <_Parameter1>linux</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
 </Project>

@@ -25,6 +25,14 @@ internal static class Rows
         ArtUrl = p.ArtUrl
     };
 
+    /// <summary>How QML names a kind of entity.</summary>
+    public static string KindName(EntityKind kind) => kind switch
+    {
+        EntityKind.Artist => "artist",
+        EntityKind.Playlist => "playlist",
+        _ => "album"
+    };
+
     public static EntityRow FromEntity(Entity e) => FromEntity(e, withKind: false);
 
     /// <summary>With <paramref name="withKind"/>, the subtitle starts with what it is ("Artista · 1 M suscriptores").</summary>
@@ -39,26 +47,11 @@ internal static class Rows
 
         return new()
         {
-            Kind = e.Kind switch { EntityKind.Artist => "artist", EntityKind.Playlist => "playlist", _ => "album" },
+            Kind = KindName(e.Kind),
             EntityId = e.Id,
             Title = e.Title,
             Subtitle = !withKind ? e.Subtitle : e.Subtitle.Length > 0 ? label + " · " + e.Subtitle : label,
             ArtUrl = e.ArtUrl
-        };
-    }
-
-    /// <summary>A song inside a shelf of Home.</summary>
-    public static EntityRow FromTrackEntity(Track t)
-    {
-        var duration = TimeFormat.Clock(t.DurationSeconds);
-
-        return new()
-        {
-            Kind = "track",
-            EntityId = t.Id,
-            Title = t.Title,
-            Subtitle = duration.Length > 0 ? t.Artist + " · " + duration : t.Artist,
-            ArtUrl = t.ArtUrl
         };
     }
 

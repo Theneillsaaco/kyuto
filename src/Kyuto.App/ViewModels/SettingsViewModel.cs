@@ -1,7 +1,6 @@
 using System.Globalization;
 using Kyuto.App.Services;
 using Kyuto.App.ViewModels.Base;
-using Kyuto.Core;
 using Kyuto.Core.Playback;
 
 namespace Kyuto.App.ViewModels;
@@ -13,7 +12,7 @@ public class SettingsViewModel : ViewModelBase
     {
         AppServices.EnsureStarted();
         ScrobbleStatus = AppServices.DatabaseError;
-        Startup = ReadStartup();
+        Startup = Resume.toSetting(Resume.parse(AppServices.Settings.Get(Resume.settingKey)));
         AutoPlay = AppServices.Prefs.AutoPlay;
         NormalizeVolume = AppServices.Prefs.Normalize;
         Notifications = AppServices.Prefs.Notify;
@@ -33,13 +32,13 @@ public class SettingsViewModel : ViewModelBase
     public bool AutoPlay { get; private set => Set(ref field, value); } = true;
     /// <summary>Turn loud songs down to a common level (needs a YouTube Music account).</summary>
     public bool NormalizeVolume { get; private set => Set(ref field, value); } = true;
-    
+
     public bool Notifications { get; private set => Set(ref field, value); } = true;
 
     /// <summary>Closing the window keeps the player in the system tray.</summary>
     public bool CloseToTray { get; private set => Set(ref field, value); }
     public bool TrayAvailable { get; private set => Set(ref field, value); }
-    
+
     /// <summary>How many songs the disk cache keeps; 0 is off.</summary>
     public int CacheLimit { get; private set => Set(ref field, value); } = 30;
     /// <summary>"12 canciones · 48 MB", or "Vacía".</summary>
@@ -82,7 +81,7 @@ public class SettingsViewModel : ViewModelBase
         SyncScrobbler();
         SyncAccount();
     }
-    
+
     /// <summary>Re-reads both services. The dialog and Main.qml call it from a Timer.</summary>
     public void Poll()
     {
@@ -94,11 +93,8 @@ public class SettingsViewModel : ViewModelBase
 
     public void ChooseStartup(string mode)
     {
-        var value = Resume.toSetting(Resume.parse(mode));
-        Startup = value;
-
-        try { AppServices.Db?.SetSetting(Resume.settingKey, value); }
-        catch (Exception e) { Log.Warn("settings", "startup mode", e); }
+        Startup = Resume.toSetting(Resume.parse(mode));
+        AppServices.Settings.Set(Resume.settingKey, Startup);
     }
 
     public void ChooseAutoPlay(bool on)
@@ -115,7 +111,7 @@ public class SettingsViewModel : ViewModelBase
     }
 
     public bool HoldWithoutWindows(bool on) => QtApp.HoldWithoutWindows(on);
-    
+
     public void ChooseCloseToTray(bool on)
     {
         AppServices.Prefs.SaveCloseToTray(on);
@@ -179,22 +175,12 @@ public class SettingsViewModel : ViewModelBase
     public void EnableScrobbling(bool on) { AppServices.Scrobble?.SetEnabled(on); SyncScrobbler(); }
     public void RetryScrobbles() { AppServices.Scrobble?.RetryNow(); SyncScrobbler(); }
 
-    private static string ReadStartup()
-    {
-        try { return Resume.toSetting(Resume.parse(AppServices.Db?.GetSetting(Resume.settingKey))); }
-        catch (Exception e)
-        {
-            Log.Warn("settings", "read startup mode", e);
-            return "fromStart";
-        }
-    }
-
     private void AccountChangedByUser()
     {
         SyncAccount();
         AppServices.RaiseAccountChanged(); // the library page reacts to it
     }
-    
+
     private void SyncCache()
     {
         if (AppServices.Cache is not { } cache)
@@ -210,7 +196,7 @@ public class SettingsViewModel : ViewModelBase
     private static string FormatBytes(long bytes) => bytes >= 1L << 30
         ? (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GB"
         : (bytes / (double)(1L << 20)).ToString("0", CultureInfo.InvariantCulture) + " MB";
-    
+
     /// <summary>Tells the service and the player about the settings that just changed.</summary>
     private void ApplyDiscord()
     {

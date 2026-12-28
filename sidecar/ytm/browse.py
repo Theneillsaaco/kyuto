@@ -14,13 +14,12 @@ Every list item comes out in one of two shapes:
 The item normalisation follows Sung's helper/catalog.py (MIT), rewritten for this protocol.
 """
 import re
-from ytm_util import clock as _clock
+
+from ytm_util import VIDEO_ID, check, clock, digits, limit_of
 
 BROWSE_ID = re.compile(r"[A-Za-z0-9_-]{2,100}")
-VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 FILTERS = {"songs", "videos", "albums", "artists", "playlists"}
 SHELF_LIMIT = 14
-
 
 PLAYS = re.compile(r"^\s*([\d.,]+\s?[KMB]?)\s+(?:plays|views)\s*$")
 AUDIENCE = re.compile(r"^\s*([\d.,]+\s?[KMB]?)\s+monthly (?:audience|listeners)\s*$")
@@ -73,16 +72,6 @@ def page_counts(response):
 
 
 def build(api, signed_in, get_auth, track, artwork, artist_names):
-    def check(value, pattern=BROWSE_ID, what="id"):
-        value = str(value or "")
-        if not pattern.fullmatch(value):
-            raise ValueError("Invalid " + what)
-        return value
-
-    def count_of(value):
-        digits = re.sub(r"\D", "", str(value or ""))
-        return int(digits) if digits else 0
-
     def subtitle(raw, kind):
         bits = []
         if kind == "album":
@@ -121,7 +110,7 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
             if not mapped:
                 return None
             if not mapped.get("seconds"):  # watch playlists give "length": "3:21"
-                mapped["seconds"] = _clock(raw.get("length") or raw.get("duration"))
+                mapped["seconds"] = clock(raw.get("length") or raw.get("duration"))
             return {"type": "track", "track": mapped}
 
         browse = raw.get("browseId") or ""
@@ -155,7 +144,7 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
             "title": raw.get("title") or raw.get("name") or artist_name or "",
             "subtitle": subtitle(raw, kind),
             "subscribers": str(raw.get("subscribers") or "") if kind == "artist" else "",
-            "count": count_of(raw.get("itemCount")) if kind == "playlist" else 0,
+            "count": digits(raw.get("itemCount")) if kind == "playlist" else 0,
             "art": artwork(raw),
         }
 
@@ -177,12 +166,11 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
         kind = str(params.get("filter") or "").strip()
         if not query:
             return []
+        limit = limit_of(params, 30, 100)
         if kind in ("", "all"):  # no filter: everything, best match first
-            limit = min(max(int(params.get("limit", 30)), 1), 100)
             return clean(api().search(query, limit=limit))
         if kind not in FILTERS:
             raise ValueError("Invalid filter")
-        limit = min(max(int(params.get("limit", 30)), 1), 100)
         return clean(api().search(query, filter=kind, limit=limit))
 
     def suggestions(params):
@@ -193,7 +181,7 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
         return [s for s in found if isinstance(s, str)][:8]
 
     def home(params):
-        limit = min(max(int(params.get("limit", 4)), 1), 8)
+        limit = limit_of(params, 4, 8)
         if params.get("anonymous") or get_auth() is None:
             sections = api().get_home(limit=limit)
         else:
@@ -208,7 +196,7 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
         return shelves
 
     def album(params):
-        key = check(params.get("id"))
+        key = check(params.get("id"), BROWSE_ID, "id")
         data = api().get_album(key)
         artists = data.get("artists") or []
         tracks = []
@@ -236,15 +224,14 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
 
     def collection(params):
         """A public playlist, or a mix (whose playlist page does not exist: it falls back to the watch playlist)."""
-        key = check(re.sub(r"^VL", "", str(params.get("id") or "")))
-        data = None
+        key = check(re.sub(r"^VL", "", str(params.get("id") or "")), BROWSE_ID, "id")
         try:
-            data = api().get_playlist(key, limit=200)
+            data = api().get_playlist(key, limit=200) or {}
         except Exception:
-            data = None
-        rows = (data or {}).get("tracks") or []
-        title = (data or {}).get("title") or ""
-        author = ((data or {}).get("author") or {}).get("name") if isinstance((data or {}).get("author"), dict) else ""
+            data = {}
+        rows = data.get("tracks") or []
+        title = data.get("title") or ""
+        author = data["author"].get("name") if isinstance(data.get("author"), dict) else ""
         if not rows:
             rows = api().get_watch_playlist(playlistId=key, limit=100).get("tracks") or []
             title = title or "Mix"
@@ -254,19 +241,17 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
             one = item(raw) if isinstance(raw, dict) else None
             if one and one["type"] == "track":
                 mapped.append(one["track"])
-        art = artwork(data or {}) or (mapped[0]["art"] if mapped else "")
-        bits = [author or "", (str(len(mapped)) + " canciones") if mapped else ""]
         return {
             "id": key,
             "title": title,
-            "subtitle": " · ".join(b for b in bits if b),
-            "art": art,
+            "subtitle": author or "",  # the app adds how many songs, in its own language
+            "art": artwork(data) or (mapped[0]["art"] if mapped else ""),
             "artistId": "",
             "tracks": mapped,
         }
 
     def artist(params):
-        key = check(params.get("id"))
+        key = check(params.get("id"), BROWSE_ID, "id")
         data = None
         if get_auth() is not None:  # signed in, the page also says whether the account follows the artist
             try:
@@ -326,7 +311,7 @@ def build(api, signed_in, get_auth, track, artwork, artist_names):
         }
 
     def artist_releases(params):
-        key = check(params.get("id"))
+        key = check(params.get("id"), BROWSE_ID, "id")
         extra = check(params.get("params"), RELEASE_PARAMS, "params")
         rows = api().get_artist_albums(key, extra, limit=200)
         return only_entities(rows, "album")

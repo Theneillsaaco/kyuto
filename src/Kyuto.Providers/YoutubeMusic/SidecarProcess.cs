@@ -22,9 +22,9 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
             var session = EnsureStarted();
             try
             {
-                if (cookie is not null && !session.SignedIn) 
+                if (cookie is not null && !session.SignedIn)
                     await Send(session, "auth.set", new { cookie, authuser = 0 }, SidecarProtocol.CallTimeout);
-                
+
                 return await Send(session, method, args, timeout);
             }
             catch (IOException) when (attempt == 0)
@@ -44,19 +44,19 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
             session = _session;
             _session = null;
         }
-        
+
         if (session is not null) Kill(session);
     }
-    
+
     private Session EnsureStarted()
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_session is { Proc.HasExited: false } alive) 
+            if (_session is { Proc.HasExited: false } alive)
                 return alive;
 
-            var psi = new ProcessStartInfo(python)
+            var psi = new ProcessStartInfo(python, ["-u", script])
             {
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
@@ -66,12 +66,9 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
-            
-            psi.ArgumentList.Add("-u");
-            psi.ArgumentList.Add(script);
 
             psi.Environment["MALLOC_ARENA_MAX"] = "2";
-            
+
             var proc = Process.Start(psi) ?? throw new InvalidOperationException("Could not start " + python);
             var session = new Session(proc);
             _session = session;
@@ -81,7 +78,7 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
             return session;
         }
     }
-    
+
     private async Task<JsonElement> Send(Session session, string method, object args, TimeSpan timeout)
     {
         var id = Interlocked.Increment(ref _nextId);
@@ -109,7 +106,7 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
         {
             session.Pending.TryRemove(id, out _);
             Kill(session); // a stalled process is worse than a restart
-            throw new TimeoutException("Youtube Music server timed out");
+            throw new TimeoutException("The YouTube Music server timed out");
         }
         catch (IOException)
         {
@@ -123,19 +120,17 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
         try
         {
             while (await session.Proc.StandardOutput.ReadLineAsync() is { } line)
-            {
                 SidecarProtocol.Dispatch(line, session.Pending);
-            }
         }
         catch (IOException) { }
         catch (ObjectDisposedException) { }
-        
+
         // EOF: the process is gone. Fail whoever was waiting on it.
         foreach (var key in session.Pending.Keys)
-            if (session.Pending.TryRemove(key, out var tcs)) 
+            if (session.Pending.TryRemove(key, out var tcs))
                 tcs.TrySetException(new IOException("Python process terminated"));
     }
-    
+
     private static async Task DrainStderr(Session session)
     {
         try
@@ -146,26 +141,28 @@ internal sealed class SidecarProcess(string python, string script) : IDisposable
         catch (IOException) { }
         catch (ObjectDisposedException) { }
     }
-    
-    private static void Kill(Session session)
+
+    /// <summary>Ends a process and forgets it at once, so the next call does not find it still closing.</summary>
+    private void Kill(Session session)
     {
-        try
-        {
-            session.Proc.Kill(true);
-        }
+        lock (_gate)
+            if (_session == session)
+                _session = null;
+
+        try { session.Proc.Kill(entireProcessTree: true); }
         catch { /* already gone */ }
     }
-    
+
     #region Fields
 
     private sealed class Session(Process proc)
     {
         public Process Proc { get; } = proc;
         public ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> Pending { get; } = new();
-        public object WriteLock { get; } = new();
+        public Lock WriteLock { get; } = new();
         public volatile bool SignedIn;
     }
-    
+
     private readonly Lock _gate = new();
     private Session? _session;
     private long _nextId;

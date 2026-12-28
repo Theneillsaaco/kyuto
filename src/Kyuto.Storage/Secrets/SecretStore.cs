@@ -1,7 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Text;
-
 namespace Kyuto.Storage.Secrets;
 
 /// <summary>
@@ -9,7 +5,7 @@ namespace Kyuto.Storage.Secrets;
 /// when it is missing or no keyring daemon answers, a file with mode 600 under the config folder.
 /// The secret always travels on stdin, never as an argument, so it never shows in a process list.
 /// </summary>
-public  sealed class SecretStore(string application = "kyuto")
+public sealed class SecretStore(string application = "kyuto")
 {
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(10);
     
@@ -55,7 +51,7 @@ public  sealed class SecretStore(string application = "kyuto")
             UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
         });
         
-        await stream.WriteAsync(Encoding.UTF8.GetBytes(value));
+        await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(value));
     }
     
     public async Task Delete(string name)
@@ -72,8 +68,8 @@ public  sealed class SecretStore(string application = "kyuto")
     }
     
     private static string FilePath(string name) => 
-        Path.GetFileName(name) != name ? 
-            throw new ArgumentException("Invalid secret name", nameof(name)) 
+        Path.GetFileName(name) != name
+            ? throw new ArgumentException("Invalid secret name", nameof(name))
             : AppPaths.ConfigFile(Path.Combine("secrets", name));
     
     private static async Task<(bool Ok, string Output)> RunTool(string[] args, string? input)

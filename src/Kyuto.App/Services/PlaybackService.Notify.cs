@@ -11,22 +11,20 @@ internal sealed partial class PlaybackService
     private static readonly HttpClient ArtHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
     private const int ArtKept = 20;
     private int _announceSeq;
-    
+
     private void Announce(Track t)
     {
-        if (_notifier is null || !_prefs.Notify || TrackSource.IsDirect(t.Id))
+        if (_notifier is not { } notifier || !_prefs.Notify || TrackSource.IsDirect(t.Id))
             return;
 
         var body = t.Album.Length > 0 ? t.Artist + " · " + t.Album : t.Artist;
-        var art = t.ArtUrl;
-        var notifier = _notifier;
-        
+
         var seq = Interlocked.Increment(ref _announceSeq);
-        
+
         _ = Task.Run(async () =>
         {
-            var image = await FetchArtAsync(art);
-            
+            var image = await FetchArtAsync(t.ArtUrl);
+
             // A newer track was announced while the cover downloaded: skip this one so it cannot overwrite the newer text.
             if (seq == Volatile.Read(ref _announceSeq))
                 await notifier.NotifyAsync(t.Title, body, image);
@@ -43,7 +41,7 @@ internal sealed partial class PlaybackService
         {
             var dir = AppPaths.CacheDir("art");
             Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            
+
             var name = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(url)))[..16] + ".jpg";
             var path = Path.Combine(dir, name);
             if (File.Exists(path))

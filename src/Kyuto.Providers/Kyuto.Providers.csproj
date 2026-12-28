@@ -1,14 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-    <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
-    </PropertyGroup>
-    <ItemGroup>
-        <ProjectReference Include="..\Kyuto.Core\Kyuto.Core.fsproj" />
-        <InternalsVisibleTo Include="Kyuto.Integration.Tests" />
-    </ItemGroup>
-    <ItemGroup>
-      <PackageReference Include="FSharp.Core" Version="11.0.102" />
-    </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kyuto.Core\Kyuto.Core.fsproj" />
+    <InternalsVisibleTo Include="Kyuto.Integration.Tests" />
+  </ItemGroup>
+
 </Project>

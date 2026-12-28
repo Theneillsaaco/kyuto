@@ -10,10 +10,7 @@ internal sealed partial class PlaybackService
 {
     public void StartMpris()
     {
-        if (!OperatingSystem.IsLinux())
-            return;
-
-        var service = new MprisService();
+        var service = new MprisService(AppServices.DesktopEntry);
         _ = Task.Run(async () =>
         {
             try
@@ -91,7 +88,7 @@ internal sealed partial class PlaybackService
                 AfterQueueEdit();
                 break;
         }
-        
+
         Poll();
     }
 

@@ -14,7 +14,7 @@ internal sealed class AutoplayService(IBrowseProvider? source)
         ? null
         : new LookupCache<string, Track[]>(
             source.Radio, "autoplay", TimeSpan.FromSeconds(60), 8,
-            id => id.Length == 11 && !TrackSource.IsDirect(id));
+            TrackSource.IsVideoId);
 
     /// <summary>Goes up when a request finishes.</summary>
     public int Version => _cache?.Version ?? 0;

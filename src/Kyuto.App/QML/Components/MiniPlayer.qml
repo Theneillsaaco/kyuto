@@ -19,12 +19,6 @@ Rectangle {
 
     function tr(key) { return i18n ? i18n.t(key) : key }
 
-    function clock(seconds) {
-        const total = Math.max(0, Math.floor(seconds))
-        const rest = total % 60
-        return Math.floor(total / 60) + ":" + (rest < 10 ? "0" : "") + rest
-    }
-
     color: theme.surfaceContainerLow
 
     ColumnLayout {
@@ -88,24 +82,10 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        RowLayout {
+        SeekBar {
             Layout.fillWidth: true
-            spacing: 8
-
-            Label { text: root.playback.positionText; color: root.theme.inkSurfaceVariant; font.pixelSize: 12; font.features: ({ "tnum": 1 }) }
-            MSlider {
-                Layout.fillWidth: true
-                from: 0
-                to: Math.max(1, root.playback.duration)
-                value: root.playback.position
-                enabled: root.playback.isLoaded && root.playback.duration > 0
-                expressive: true
-                playing: root.playback.isLoaded && !root.playback.paused && !root.playback.audioWaiting
-                valueLabel: root.clock(value)
-                hoverFormat: (v) => root.clock(v)
-                onChangedByUser: (v) => root.playback.seek(v)
-            }
-            Label { text: root.playback.durationText; color: root.theme.inkSurfaceVariant; font.pixelSize: 12; font.features: ({ "tnum": 1 }) }
+            playback: root.playback
+            theme: root.theme
         }
 
         RowLayout {
@@ -121,14 +101,10 @@ Rectangle {
                 enabled: root.playback.canPrevious
                 onClicked: root.playback.previous()
             }
-            MIconButton {
-                glyph: root.playback.isLoaded && !root.playback.paused ? "pause" : "play"
-                tip: root.playback.isLoaded && !root.playback.paused ? root.tr("tip.pause") : root.tr("tip.play")
-                filled: true
+            PlayButton {
+                playback: root.playback
                 containerSize: 72
                 wide: 1.2
-                square: root.playback.isLoaded && !root.playback.paused
-                onClicked: root.playback.toggle()
             }
             MIconButton {
                 tonal: true

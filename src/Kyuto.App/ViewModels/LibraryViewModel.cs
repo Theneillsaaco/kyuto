@@ -23,13 +23,12 @@ public class LibraryViewModel : ViewModelBase
     private HashSet<string> _likedIds = [];
     private readonly Dictionary<string, bool> _pendingLikes = []; // likes sent and not answered yet: a reload must not undo them
     private bool _libraryLoaded;
-    private IReadOnlyList<Track> _shown = []; // what the list shows now (filtered and sorted); row indexes refer to it
-    private string _filter = "", _sort = "default";
+    private string _filter = "";
 
     public LibraryViewModel()
     {
         AppServices.EnsureStarted();
-        _likedIds = [.. (SafeCache(() => AppServices.Db?.LoadTracks(LikedList)) ?? []).Select(t => t.Id)];
+        _likedIds = [.. LoadCached(LikedList).Select(t => t.Id)];
         PublishLiked();
         AppServices.Playback.Changed += UpdateLikeState;
         AppServices.AccountChanged += SyncAccount;
@@ -52,7 +51,6 @@ public class LibraryViewModel : ViewModelBase
     public int ListCount { get; private set => Set(ref field, value); }
     public bool CanLike { get; private set => Set(ref field, value); }
     public bool Liked { get; private set => Set(ref field, value); }
-    
 
     /// <summary>How the last playlist action went ("" when there is none). QML shows it in the snackbar.</summary>
     public string Notice { get; private set => Set(ref field, value); } = "";
@@ -102,14 +100,14 @@ public class LibraryViewModel : ViewModelBase
         OpenListId = id;
         OpenListTitle = id == LikedList ? Tr.T("library.liked") : list.Title;
 
-        var cached = SafeCache(() => AppServices.Db?.LoadTracks(id)) ?? [];
+        var cached = LoadCached(id);
         SetListTracks(cached);
         ListStatus = Tr.T(cached.Count == 0 ? "status.loading" : "list.updating");
 
         Run(Task.Run(async () =>
             {
                 var tracks = await account.GetPlaylistAsync(id);
-                SafeCache(() => { AppServices.Db?.SaveTracks(id, tracks); return 0; });
+                SaveCached(id, tracks);
                 return tracks;
             }),
             tracks =>
@@ -132,30 +130,10 @@ public class LibraryViewModel : ViewModelBase
         OpenListTitle = "";
         ListStatus = "";
         _filter = "";
-        _sort = "default";
         ListSort = "default";
         SetListTracks([]);
     }
 
-    /// <summary>Replaces the queue with the open playlist, in order or shuffled.</summary>
-    public void PlayList(bool shuffle) => AppServices.Playback.PlayList(_shown, shuffle);
-
-    public void PlayListItem(int index) => AppServices.Playback.PlayFrom(_shown, index);
-
-    public void AddListItem(int index) => AppServices.Playback.AddFrom(_shown, index);
-
-    public void PlayNextListItem(int index) => AppServices.Playback.PlayNextFrom(_shown, index);
-
-    /// <summary>The ticked rows (JSON array of indexes) go to the end of the queue.</summary>
-    public void AddSelected(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_shown, indexes), next: false);
-
-    /// <summary>The ticked rows play right after the current song.</summary>
-    public void PlayNextSelected(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_shown, indexes), next: true);
-
-    /// <summary>Hands the ticked rows to the playlist picker.</summary>
-    public void StageSelected(string indexes) => AppServices.Staged = Selection.Pick(_shown, indexes);
-
-    
     /// <summary>Likes or unlikes the playing track on YouTube Music.</summary>
     public void ToggleLike()
     {
@@ -173,7 +151,6 @@ public class LibraryViewModel : ViewModelBase
             return;
 
         var like = !_likedIds.Contains(id);
-        var before = !like;
         SetLiked(id, like);
         _pendingLikes[id] = like;
 
@@ -190,7 +167,7 @@ public class LibraryViewModel : ViewModelBase
                 if (_pendingLikes.TryGetValue(id, out var wanted) && wanted == like)
                 {
                     _pendingLikes.Remove(id);
-                    SetLiked(id, before); // it did not go through: put the heart back
+                    SetLiked(id, !like); // it did not go through: put the heart back
                 }
 
                 var text = e is AuthExpiredException ? Tr.T("auth.reimport") : Tr.F("like.failed", e.Message);
@@ -204,7 +181,7 @@ public class LibraryViewModel : ViewModelBase
     {
         if (AppServices.Account is not { } account || playlistId.Length == 0 || videoId.Length == 0) return;
 
-        var title = _playlists.FirstOrDefault(p => p.Id == playlistId)?.Title ?? "";
+        var title = TitleOf(playlistId);
 
         Run(Task.Run(() => account.AddToPlaylistAsync(playlistId, videoId)),
             _ =>
@@ -215,8 +192,8 @@ public class LibraryViewModel : ViewModelBase
             e => SayOnce(e.Message == "duplicate" ? Tr.T("playlist.exists") : Tr.F("playlist.failed", e.Message)));
     }
 
-    private string[] StagedIds() =>
-        [.. AppServices.Staged.Select(t => t.Id).Where(id => id.Length == 11 && !TrackSource.IsDirect(id)).Distinct()];
+    private static string[] StagedIds() =>
+        [.. AppServices.Staged.Select(t => t.Id).Where(TrackSource.IsVideoId).Distinct()];
 
     /// <summary>Adds the ticked songs (see <see cref="AppServices.Staged"/>) to one of the user's playlists.</summary>
     public void AddStagedToPlaylist(string playlistId)
@@ -224,7 +201,7 @@ public class LibraryViewModel : ViewModelBase
         var ids = StagedIds();
         if (AppServices.Account is not { } account || playlistId.Length == 0 || ids.Length == 0) return;
 
-        var title = _playlists.FirstOrDefault(p => p.Id == playlistId)?.Title ?? "";
+        var title = TitleOf(playlistId);
 
         Run(Task.Run(async () =>
             {
@@ -245,7 +222,7 @@ public class LibraryViewModel : ViewModelBase
                 _libraryLoaded = false;
                 SayOnce(added == 0 ? Tr.T("playlist.exists") : Tr.F("playlist.addedMany", added, title));
             },
-            e => SayOnce(Tr.F("playlist.failed", e.Message)));
+            PlaylistFailed);
     }
 
     /// <summary>Makes a playlist with the ticked songs in it.</summary>
@@ -265,13 +242,8 @@ public class LibraryViewModel : ViewModelBase
                 }
                 return made;
             }),
-            _ =>
-            {
-                _libraryLoaded = false;
-                LoadLibrary();
-                SayOnce(Tr.F("playlist.created", title));
-            },
-            e => SayOnce(Tr.F("playlist.failed", e.Message)));
+            _ => PlaylistMade(title),
+            PlaylistFailed);
     }
 
     /// <summary>Makes a playlist, with the song in it when videoId is not empty.</summary>
@@ -281,14 +253,20 @@ public class LibraryViewModel : ViewModelBase
         if (AppServices.Account is not { } account || title.Length == 0) return;
 
         Run(Task.Run(() => account.CreatePlaylistAsync(title, videoId)),
-            _ =>
-            {
-                _libraryLoaded = false;
-                LoadLibrary();
-                SayOnce(Tr.F("playlist.created", title));
-            },
-            e => SayOnce(Tr.F("playlist.failed", e.Message)));
+            _ => PlaylistMade(title),
+            PlaylistFailed);
     }
+
+    private void PlaylistMade(string title)
+    {
+        _libraryLoaded = false;
+        LoadLibrary();
+        SayOnce(Tr.F("playlist.created", title));
+    }
+
+    private void PlaylistFailed(Exception e) => SayOnce(Tr.F("playlist.failed", e.Message));
+
+    private string TitleOf(string playlistId) => _playlists.FirstOrDefault(p => p.Id == playlistId)?.Title ?? "";
 
     public void DeletePlaylist(string playlistId)
     {
@@ -297,15 +275,15 @@ public class LibraryViewModel : ViewModelBase
         Run(Task.Run(() => account.DeletePlaylistAsync(playlistId)),
             _ =>
             {
-                SafeCache(() => { AppServices.Db?.SaveTracks(playlistId, []); return 0; });
+                SaveCached(playlistId, []);
                 CloseList();
                 _libraryLoaded = false;
                 LoadLibrary();
                 SayOnce(Tr.T("playlist.deleted"));
             },
-            e => SayOnce(Tr.F("playlist.failed", e.Message)));
+            PlaylistFailed);
     }
-    
+
     public void ChooseListFilter(string text)
     {
         _filter = text.Trim();
@@ -314,8 +292,7 @@ public class LibraryViewModel : ViewModelBase
 
     public void ChooseListSort(string key)
     {
-        _sort = key is "title" or "artist" or "duration" ? key : "default";
-        ListSort = _sort;
+        ListSort = key is "title" or "artist" or "duration" ? key : "default";
         ApplyView();
     }
 
@@ -340,7 +317,7 @@ public class LibraryViewModel : ViewModelBase
         Run(Task.Run(async () =>
             {
                 var tracks = await account.GetPlaylistAsync(LikedList);
-                SafeCache(() => { AppServices.Db?.SaveTracks(LikedList, tracks); return 0; });
+                SaveCached(LikedList, tracks);
                 return tracks;
             }),
             ReplaceLiked,
@@ -371,7 +348,7 @@ public class LibraryViewModel : ViewModelBase
         _listTracks = tracks;
         ApplyView();
     }
-    
+
     private void ApplyView()
     {
         IEnumerable<Track> view = _listTracks;
@@ -380,7 +357,7 @@ public class LibraryViewModel : ViewModelBase
         if (_filter.Length > 0)
             view = view.Where(t => t.Title.Contains(_filter, cmp) || t.Artist.Contains(_filter, cmp) || t.Album.Contains(_filter, cmp));
 
-        view = _sort switch
+        view = ListSort switch
         {
             "title" => view.OrderBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase),
             "artist" => view.OrderBy(t => t.Artist, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase),
@@ -388,8 +365,7 @@ public class LibraryViewModel : ViewModelBase
             _ => view,
         };
 
-        _shown = [.. view];
-        Tracks.Replace(_shown.Select(Rows.FromTrack));
+        Tracks.Show([.. view]); // filtered and sorted: playing starts from what is on screen
         ListCount = _listTracks.Count;
     }
 
@@ -438,13 +414,20 @@ public class LibraryViewModel : ViewModelBase
     private static string ErrorText(Exception e) =>
         e is AuthExpiredException ? Tr.T("auth.reimport") : Tr.F("status.error", e.Message);
 
-    private static T? SafeCache<T>(Func<T?> read)
+    /// <summary>The tracks of a playlist as they were the last time, none when they were never saved (or cannot be read).</summary>
+    private static IReadOnlyList<Track> LoadCached(string listId)
     {
-        try { return read(); }
+        try { return AppServices.Db?.LoadTracks(listId) ?? []; }
         catch (Exception e)
         {
-            Log.Warn("library", "cache", e);
-            return default;
+            Log.Warn("library", "read cached list", e);
+            return [];
         }
+    }
+
+    private static void SaveCached(string listId, IReadOnlyList<Track> tracks)
+    {
+        try { AppServices.Db?.SaveTracks(listId, tracks); }
+        catch (Exception e) { Log.Warn("library", "save cached list", e); }
     }
 }

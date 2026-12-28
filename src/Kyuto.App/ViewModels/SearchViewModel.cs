@@ -23,7 +23,6 @@ public class SearchViewModel : ViewModelBase
     private const int RecentMax = 8;
 
     private readonly Lock _gate = new();
-    private IReadOnlyList<Track> _results = [];
     private string _lastQuery = "";
     private List<string> _recent = [];
 
@@ -48,7 +47,7 @@ public class SearchViewModel : ViewModelBase
         LoadRecent();
         Refresh();
     }
-    
+
     /// <summary>Songs and videos.</summary>
     public TrackListModel Results { get; } = new();
     /// <summary>Albums, artists and playlists.</summary>
@@ -101,7 +100,7 @@ public class SearchViewModel : ViewModelBase
         _recent = [];
         SaveRecent();
     }
-    
+
     /// <summary>Forgets one recent search.</summary>
     public void RemoveRecent(string query)
     {
@@ -176,23 +175,6 @@ public class SearchViewModel : ViewModelBase
             RunSearch(_lastQuery);
     }
 
-    /// <summary>Plays a search result: the queue becomes the whole result list, starting there.</summary>
-    public void PlayResult(int index) => AppServices.Playback.PlayFrom(_results, index);
-
-    public void AddResult(int index) => AppServices.Playback.AddFrom(_results, index);
-
-    public void PlayNextResult(int index) => AppServices.Playback.PlayNextFrom(_results, index);
-
-    /// <summary>The ticked rows (JSON array of indexes) go to the end of the queue.</summary>
-    public void AddSelected(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_results, indexes), next: false);
-
-    /// <summary>The ticked rows play right after the current song.</summary>
-    public void PlayNextSelected(string indexes) => AppServices.Playback.AddMany(Selection.Pick(_results, indexes), next: true);
-
-    /// <summary>Hands the ticked rows to the playlist picker.</summary>
-    public void StageSelected(string indexes) => AppServices.Staged = Selection.Pick(_results, indexes);
-
-
     /// <summary>Picks up a finished search or suggestion. QML calls it from a Timer while one is running.</summary>
     public void Poll()
     {
@@ -221,12 +203,11 @@ public class SearchViewModel : ViewModelBase
 
         EntityMode = filter is "albums" or "artists" or "playlists";
         AllMode = filter.Length == 0; // with the answer, so the screen never mixes old results with a new mode
-        _results = hits.Tracks;
 
         // The top card goes first: it is the list header, and a header that grows after the model reset
         // is left above the visible area.
         ShowTop(hits);
-        Results.Replace(hits.Tracks.Select(Rows.FromTrack));
+        Results.Show(hits.Tracks);
         Entities.Replace(hits.Entities.Select(e => Rows.FromEntity(e, withKind: filter.Length == 0)));
 
         var count = EntityMode ? hits.Entities.Length
@@ -316,13 +297,12 @@ public class SearchViewModel : ViewModelBase
     {
         try
         {
-            if (AppServices.Db?.GetSetting(RecentKey) is { Length: > 0 } json)
+            if (AppServices.Settings.Get(RecentKey) is { Length: > 0 } json)
                 _recent = [.. (JsonSerializer.Deserialize<string[]>(json) ?? []).Take(RecentMax)];
         }
-        catch (Exception e)
+        catch (JsonException e)
         {
             Log.Warn("search", "read recent", e);
-            _recent = [];
         }
 
         RecentJson = JsonSerializer.Serialize(_recent);
@@ -343,9 +323,7 @@ public class SearchViewModel : ViewModelBase
     private void SaveRecent()
     {
         RecentJson = JsonSerializer.Serialize(_recent);
-
-        try { AppServices.Db?.SetSetting(RecentKey, RecentJson); }
-        catch (Exception e) { Log.Warn("search", "save recent", e); }
+        AppServices.Settings.Set(RecentKey, RecentJson);
     }
 
     private void Refresh() => Status = AppServices.Status.Text;

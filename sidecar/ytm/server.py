@@ -20,6 +20,9 @@ Methods:
   library_playlists                  the user's playlists ("LM" = Liked Music is always first)
   playlist {id, limit}               tracks of a playlist (limit 0 = all)
   rate_song {id, rating}             rating is LIKE or INDIFFERENT
+  stats {id}                         {views, likes}, 0 for what YouTube does not say
+
+browse.py and extras.py add the rest: home, album, artist, typed search, radio, playlists...
 
 The cookie equals a password: it only ever arrives on stdin and is never printed or logged.
 resolve is anonymous (no cookie), the same as the yt-dlp hook inside mpv.
@@ -33,10 +36,12 @@ import re
 import sys
 import threading
 import time
-import browse
-import hostprofile
 from concurrent.futures import ThreadPoolExecutor
 from http.cookiejar import Cookie
+
+import browse
+import hostprofile
+from ytm_util import digits, limit_of, video_id
 
 # Protocol output goes to the real stdout; anything a library prints goes to stderr.
 _out = sys.stdout
@@ -47,7 +52,6 @@ for _s in (sys.stdin, _out):
     except Exception:
         pass
 
-VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 LIKED = "LM"
 AUDIO_FORMAT = "bestaudio/best"
 # Video for the picture only (the sound comes from mpv): H.264 first, since it is the cheapest to decode.
@@ -61,7 +65,8 @@ _init = threading.Lock()        # guards the lazy creation of the shared client
 _write = threading.Lock()       # one reply line at a time
 _resolving = threading.BoundedSemaphore(RESOLVE_SLOTS)
 
-_lease = None
+_lease = None  # lends a YoutubeDL for a format; extras.py provides it
+
 
 class AuthError(Exception):
     """The Google session is missing, rejected or expired. `code` travels in the reply."""
@@ -154,14 +159,19 @@ def signed_in(call, retry=True):
         raise
 
 
-def auth_set(params):
+def _sign_in(cookie, authuser):
+    """Makes this cookie the session, once Google accepted it. Returns the name of the account."""
     global _auth
-    cookie = " ".join(str(params.get("cookie", "")).split())
-    client = browser_client(cookie, int(params.get("authuser", 0)))
+    client = browser_client(cookie, authuser)
     name = account_name(client)
     _auth = client
     _set_cookie_header(cookie)
-    return {"name": name}
+    return name
+
+
+def auth_set(params):
+    cookie = " ".join(str(params.get("cookie", "")).split())
+    return {"name": _sign_in(cookie, int(params.get("authuser", 0)))}
 
 
 def cookie_header(jar):
@@ -175,18 +185,13 @@ def cookie_header(jar):
 
 
 def auth_import_browser(params):
-    global _auth
     from yt_dlp.cookies import SUPPORTED_BROWSERS, extract_cookies_from_browser
     browser = str(params.get("browser", "")).lower()
     if browser not in SUPPORTED_BROWSERS:
         raise ValueError("Navegador no soportado: " + browser)
     profile = str(params.get("profile", "")).strip() or hostprofile.default_profile(browser) or None
     cookie = cookie_header(extract_cookies_from_browser(browser, profile))
-    client = browser_client(cookie, 0)
-    name = account_name(client)
-    _auth = client
-    _set_cookie_header(cookie)
-    return {"cookie": cookie, "name": name}
+    return {"cookie": cookie, "name": _sign_in(cookie, 0)}
 
 
 def auth_status(_params):
@@ -204,13 +209,15 @@ def auth_clear(_params):
 
 _cookie_header = ""
 
+
 def _set_cookie_header(header):
     global _cookie_header
     _cookie_header = header
     _set_anon_first(False)  # a new session gets tried signed-in once more
 
+
 def apply_cookies(ydl):
-    """Mete la cookie de la sesión en un YoutubeDL; sin sesión, vuelve al cliente anónimo (visionos)."""
+    """Puts the cookie of the session in a YoutubeDL; without a session, goes back to the anonymous client."""
     if not _cookie_header:
         ydl.params["extractor_args"] = {"youtube": {"player_client": YT_CLIENTS}}
         return
@@ -275,15 +282,13 @@ def search(params):
     query = str(params.get("query", "")).strip()
     if not query:
         return []
-    limit = min(max(int(params.get("limit", 30)), 1), 100)
+    limit = limit_of(params, 30, 100)
     found = api().search(query, filter="songs", limit=limit)
     return [t for t in (track(i) for i in found if isinstance(i, dict)) if t]
 
 
 def song(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
+    video = video_id(params)
     details = api().get_song(video).get("videoDetails") or {}
     if not details:
         raise ValueError("This song is unavailable")
@@ -315,9 +320,11 @@ _video_slot = threading.BoundedSemaphore(1)  # video never waits behind audio re
 
 _anon_first = False
 
+
 def _set_anon_first(value):
     global _anon_first
     _anon_first = value
+
 
 def _go_anonymous(ydl):
     ydl.cookiejar.clear()
@@ -367,20 +374,22 @@ def _extract(video, fmt, codec="acodec", slot=None):
     return info, chosen, url
 
 
-def resolve(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
-    info, chosen, url = _extract(video, AUDIO_FORMAT)
+def audio_reply(info, chosen, url):
+    """What resolve answers for the format that was chosen."""
     headers = chosen.get("http_headers") or info.get("http_headers") or {}
-    lines = [f"{k}: {v}" for k, v in headers.items()
-             if k.lower() != "cookie" and "\n" not in f"{k}{v}"]  # a cookie must never travel from here
     return {
         "url": url,
-        "headers": lines,
+        "headers": [f"{k}: {v}" for k, v in headers.items()
+                    if k.lower() != "cookie" and "\n" not in f"{k}{v}"],  # a cookie must never travel from here
         "expires_at": _expires_at(url),
         "duration": info.get("duration") or 0,
     }
+
+
+def resolve(params):
+    video = video_id(params)
+    info, chosen, url = _extract(video, AUDIO_FORMAT)
+    return audio_reply(info, chosen, url)
 
 
 # ---- views and likes ----
@@ -400,9 +409,7 @@ def _remember_stats(video, info):
 
 
 def stats(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
+    video = video_id(params)
     with _stats_lock:
         known = _stats.get(video)
     if known is None:  # resolve and video_stream remember them too; this is for a track that was not resolved here
@@ -431,9 +438,7 @@ def stats(params):
 # ---- video ----
 
 def video_info(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
+    video = video_id(params)
     # The watch playlist is what the song/video switch of YouTube Music is built from: the first track says
     # what this one is and, when there is another version of the song, what that one is (its counterpart).
     tracks = api().get_watch_playlist(video, limit=1).get("tracks") or []
@@ -448,9 +453,7 @@ def video_info(params):
 
 
 def video_stream(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
+    video = video_id(params)
     started = time.time()
     info, chosen, url = _extract(video, VIDEO_FORMAT, codec="vcodec", slot=_video_slot)
     print(f"video_stream {video}: {time.time() - started:.1f}s format={chosen.get('format_id')} "
@@ -476,14 +479,12 @@ def _field(item, name):
 
 
 def lyrics(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
+    video = video_id(params)
     # The lyrics page is found through the watch playlist; no session is needed for either call.
-    browse = api().get_watch_playlist(video, limit=1).get("lyrics")
-    if not browse:
+    page = api().get_watch_playlist(video, limit=1).get("lyrics")
+    if not page:
         return {"found": False}
-    data = api().get_lyrics(browse, timestamps=True)
+    data = api().get_lyrics(page, timestamps=True)
     if not data:
         return {"found": False}
     source = str(data.get("source") or "")
@@ -502,16 +503,11 @@ def lyrics(params):
 
 # ---- library (needs a session) ----
 
-def _count(value):
-    digits = re.sub(r"\D", "", str(value or ""))
-    return int(digits) if digits else 0
-
-
 def library_playlists(_params):
     found = signed_in(lambda c: c.get_library_playlists(limit=None))
     lists = [
         {"id": p["playlistId"], "title": p.get("title") or "Sin título",
-         "count": _count(p.get("count")), "art": artwork(p)}
+         "count": digits(p.get("count")), "art": artwork(p)}
         for p in found if isinstance(p, dict) and p.get("playlistId")
     ]
     liked = next((p for p in lists if p["id"] == LIKED), None)
@@ -535,9 +531,7 @@ def playlist(params):
 
 
 def rate_song(params):
-    video = str(params.get("id", ""))
-    if not VIDEO_ID.fullmatch(video):
-        raise ValueError("Invalid YouTube video ID")
+    video = video_id(params)
     from ytmusicapi.models.content.enums import LikeStatus
     ratings = {"LIKE": LikeStatus.LIKE, "INDIFFERENT": LikeStatus.INDIFFERENT}
     rating = ratings.get(str(params.get("rating", "")).upper())
@@ -571,6 +565,7 @@ METHODS.update(browse.build(api=api, signed_in=signed_in, get_auth=lambda: _auth
 import extras  # noqa: E402  (after METHODS exists: it replaces resolve and adds the account methods)
 METHODS.update(extras.build(sys.modules[__name__]))
 
+
 def reply(obj):
     line = json.dumps(obj, ensure_ascii=False) + "\n"
     with _write:
@@ -591,6 +586,7 @@ def handle(line):
             payload["code"] = exc.code
         reply(payload)
 
+
 def main():
     # The first search or Home no longer pays the ytmusicapi import: it loads while the app starts.
     api()
@@ -603,6 +599,7 @@ def main():
     # stdin closed: the app is gone. Do not wait for resolves in flight.
     pool.shutdown(wait=False, cancel_futures=True)
     os._exit(0)
+
 
 if __name__ == "__main__":
     main()
