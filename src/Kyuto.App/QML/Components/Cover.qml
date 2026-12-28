@@ -13,6 +13,7 @@ Item {
     property real radius: 12
     property int pixels: 96
     property string icon: "music"
+    property bool cookie: false // a dithered cookie when there is no cover; for one big cover, not for lists
     property color backdrop: "transparent" // kept so existing callers still compile; no longer used
 
     readonly property real r: Math.max(0, Math.min(radius, width / 2, height / 2))
@@ -26,12 +27,12 @@ Item {
         color: root.theme ? root.theme.surfaceContainerHighest : "#E6E0E9"
     }
 
-    // No cover at all: a dithered cookie. Not while one is loading, and not on thumbnails (it would be noise).
+    // Not while a cover is loading.
     Loader {
         anchors.centerIn: parent
         width: Math.min(root.width, root.height) * 0.8
         height: width
-        active: root.theme !== null && root.width >= 96 && (root.source === "" || img.status === Image.Error)
+        active: root.cookie && root.theme !== null && (root.source === "" || img.status === Image.Error)
         sourceComponent: Dither {
             form: Dither.Cookie
             colorA: root.theme.primaryContainer

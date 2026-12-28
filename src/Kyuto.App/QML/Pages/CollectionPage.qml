@@ -16,7 +16,7 @@ Item {
 
     readonly property bool hasHeader: root.nav.collectionTitle !== ""
     readonly property color base: theme ? theme.surface : "#FDF7FF"
-    readonly property color wash: theme ? theme.primaryContainer : "#E8DEF8"
+    readonly property color wash: theme ? Qt.tint(theme.surface, Qt.alpha(theme.primaryContainer, 0.6)) : "#E8DEF8"
 
     // 0 while the header is in view, 1 once it has scrolled away. The compact bar's parts follow it in turn.
     readonly property real scrolled: list.contentY - list.originY
@@ -63,6 +63,7 @@ Item {
 
             Dither { // the wash: the primary container fading into the page
                 anchors.fill: parent
+                dot: 1
                 colorA: root.wash
                 colorB: root.base
             }
@@ -94,6 +95,7 @@ Item {
                         radius: 20
                         source: root.nav.collectionArt
                         pixels: 368
+                        cookie: true
                     }
                 }
 

@@ -39,8 +39,11 @@ Rectangle {
 
     function tr(key) { return i18n ? i18n.t(key) : key }
 
-    // Longer than the page, so the dots thin out down to the bottom edge instead of stopping above it.
-    readonly property real washSpan: height * 1.18
+    // The wash is a faint halo behind the cover: it ends above the title. None around a video, where only thin
+    // strips of it would show.
+    readonly property bool washed: !full && !video.showing
+    readonly property color washColor: washed ? Qt.tint(theme.surface, Qt.alpha(theme.primaryContainer, 0.35)) : theme.surface
+    readonly property real washSpan: height * 0.55
 
     // Maximized: the buttons and the card go away when the mouse has been still for a while, unless it is paused.
     property bool chrome: true
@@ -67,12 +70,13 @@ Rectangle {
     // Transparent in "page" mode: the rounded card of Main.qml is the background.
     color: full ? "#000000" : "transparent"
 
-    // The dithered wash behind the picture and the title ("page" mode). The radius is the one of Main.qml's card.
+    // The dithered wash behind the picture. The radius is the one of Main.qml's card.
     Dither {
         anchors.fill: parent
-        visible: !root.full
+        visible: root.washed
+        dot: 1
         radius: 32
-        colorA: root.theme.primaryContainer
+        colorA: root.washColor
         colorB: root.theme.surface
         spanHeight: root.washSpan
     }
@@ -84,7 +88,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: root.full ? 0 : 24
 
-        readonly property real textHeight: root.full ? 0 : 112
+        readonly property real textHeight: root.full ? 0 : 84
         readonly property real roomHeight: Math.max(0, height - textHeight)
 
         Rectangle {
@@ -146,8 +150,9 @@ Rectangle {
                 anchors.fill: parent
                 visible: !root.full
                 form: Dither.Corners
+                dot: 1
                 radius: stageRect.radius
-                colorA: root.theme.primaryContainer
+                colorA: root.washColor
                 colorB: root.theme.surface
                 offsetY: area.y + stageRect.y
                 spanHeight: root.washSpan
@@ -155,58 +160,48 @@ Rectangle {
             }
         }
 
-        // Title and artist under the picture (the maximized player shows them over it instead), on a chip so the
-        // dots of the wash do not run behind the text.
-        Rectangle {
+        // Title and artist under the picture (the maximized player shows them over it instead)
+        ColumnLayout {
             visible: !root.full
             anchors.top: stageRect.bottom
-            anchors.topMargin: 12
+            anchors.topMargin: 16
             anchors.horizontalCenter: stageRect.horizontalCenter
-            width: Math.min(info.implicitWidth + 48, stageRect.width, 640)
-            height: info.implicitHeight + 20
-            radius: 28
-            color: Qt.alpha(root.theme.surfaceContainer, 0.92)
+            width: Math.min(stageRect.width, 640)
+            spacing: 4
 
-            ColumnLayout {
-                id: info
-                anchors.centerIn: parent
-                width: parent.width - 48
-                spacing: 4
-
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.playback.currentTitle
-                    color: root.theme.inkSurface
-                    font.pixelSize: 24
-                    font.weight: Font.Bold
-                    elide: Text.ElideRight
-                }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.artistLine
-                    color: root.theme.inkSurfaceVariant
-                    font.pixelSize: 14
-                    elide: Text.ElideRight
-                }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    visible: root.videoUnavailable
-                    text: root.tr("video.needsQt")
-                    color: root.theme.error
-                    font.pixelSize: 12
-                    wrapMode: Text.Wrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    visible: root.video.message.length > 0
-                    text: root.video.message
-                    color: root.theme.inkSurfaceVariant
-                    font.pixelSize: 12
-                }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: root.playback.currentTitle
+                color: root.theme.inkSurface
+                font.pixelSize: 24
+                font.weight: Font.Bold
+                elide: Text.ElideRight
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: root.artistLine
+                color: root.theme.inkSurfaceVariant
+                font.pixelSize: 14
+                elide: Text.ElideRight
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: root.videoUnavailable
+                text: root.tr("video.needsQt")
+                color: root.theme.error
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: root.video.message.length > 0
+                text: root.video.message
+                color: root.theme.inkSurfaceVariant
+                font.pixelSize: 12
             }
         }
     }

@@ -151,7 +151,8 @@ Item {
             height: 240
             z: -1
             visible: root.nav.artistName !== ""
-            colorA: root.theme ? root.theme.primaryContainer : "#E8DEF8"
+            dot: 1
+            colorA: root.theme ? Qt.tint(root.theme.surface, Qt.alpha(root.theme.primaryContainer, 0.6)) : "#E8DEF8"
             colorB: root.theme ? root.theme.surface : "#FDF7FF"
         }
 

@@ -54,7 +54,7 @@
     <None Include="Fonts/*.ttf;Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Shaders are compiled on every build with qsb (Qt Shader Tools). -->
+  <!-- Shaders are compiled on every build with qsb (Qt Shader Tools): no .qsb file lives in the repo. -->
   <PropertyGroup>
     <Qsb Condition="'$(Qsb)' == '' and '$(QtDir)' != ''">$(QtDir)/bin/qsb</Qsb>
     <Qsb Condition="'$(Qsb)' == ''">qsb</Qsb>
