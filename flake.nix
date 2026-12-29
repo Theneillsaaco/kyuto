@@ -128,7 +128,7 @@
           mkdir -p $out/share/kyuto
           cp -r sidecar $out/share/kyuto/
         
-          ${pythonEnv.interpreter} -m compileall -o 1 $out/share/kyuto/sidecar
+          ${pythonEnv.interpreter} -m compileall --invalidation-mode unchecked-hash $out/share/kyuto/sidecar
         
           mkdir -p $out/share/icons/hicolor/scalable/apps
           cp flatpak/io.github.Theneillsaaco.Kyuto.svg $out/share/icons/hicolor/scalable/apps/io.github.Theneillsaaco.Kyuto.svg

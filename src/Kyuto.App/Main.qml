@@ -194,6 +194,17 @@ ApplicationWindow {
     function pickPlaylistStaged() { playlistPicker.showStaged() }
     readonly property bool playingNow: playback.isLoaded && !playback.paused
 
+    // Seconds of music on the move: the clock of the wave of the seek bar and of the dancing bars. It ticks at 30 fps,
+    // one tick for all of them, because each one redraws the whole window; an animation would do it at the refresh
+    // rate of the screen. It stops with the music and while the window is hidden (tray) or minimized.
+    property real motion: 0
+    Timer {
+        interval: 33
+        repeat: true
+        running: win.playingNow && win.visible && win.visibility !== Window.Minimized
+        onTriggered: win.motion += 0.033
+    }
+
     // The player: "mini" (the picture lives in the playback bar and the pages show), "page" (the player takes the
     // left area) or "full" (maximized: the playback bar floats over the picture).
     property string playerMode: "mini"

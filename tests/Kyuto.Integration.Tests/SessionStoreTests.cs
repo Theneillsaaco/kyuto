@@ -136,6 +136,41 @@ public class SessionStoreTests : IDisposable
     }
 
     [Fact]
+    public void Moving_to_another_track_saves_the_place_and_keeps_the_songs()
+    {
+        Mode("continue");
+        var queue = Queue(3, 0);
+        _store.SaveQueue(queue, 5, 80);
+
+        _store.SaveQueue(PlayQueue.setRepeat(RepeatMode.All, PlayQueue.jumpTo(2, queue)), 12, 30);
+        var restored = _store.Restore(Rng())!;
+
+        Assert.Equal("2", CurrentId(restored.Queue));
+        Assert.Equal(3, PlayQueue.count(restored.Queue));
+        Assert.Equal(12, restored.Seconds);
+        Assert.Equal(30, restored.Volume);
+        Assert.Equal(RepeatMode.All, restored.Queue.Repeat);
+    }
+
+    [Fact]
+    public void A_queue_with_other_songs_is_written_again()
+    {
+        var queue = Queue(3, 0);
+        _store.SaveQueue(queue, 0, 80);
+
+        _store.SaveQueue(PlayQueue.add([Samples.Song("new")], queue), 0, 80);
+
+        Assert.Equal(4, PlayQueue.count(_store.Restore(Rng())!.Queue));
+    }
+
+    [Fact]
+    public void The_place_is_not_saved_when_there_is_no_queue()
+    {
+        Assert.False(_temp.Db.SaveQueuePlace(0, 0, 50, "off", false));
+        Assert.Null(_store.Restore(Rng()));
+    }
+
+    [Fact]
     public void A_broken_database_never_throws()
     {
         var temp = new TempDb();

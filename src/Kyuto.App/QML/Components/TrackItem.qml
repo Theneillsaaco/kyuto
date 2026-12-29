@@ -7,7 +7,7 @@ import QtQuick.Controls.Basic
 // showAdd: the item can be added to the queue (a + button and "play next" / "add to queue" in the menu).
 // showRemove: the menu also offers "remove from queue". draggable: a grip on the left that reorders (the queue).
 // With a videoId the second line is a link to the artist's page. round: circular cover (artists).
-// The current row shows dancing bars over its cover; they move while Window.window.playingNow is true.
+// The current row shows dancing bars over its cover; they move with Window.window.motion.
 Item {
     id: row
 
@@ -38,7 +38,6 @@ Item {
     property color cSecondaryContainer: theme ? theme.secondaryContainer : "#E8DEF8"
     property color cOnSecondaryContainer: theme ? theme.inkSecondaryContainer : "#1D192B"
 
-    readonly property bool playing: current && Window.window && Window.window.playingNow === true
     readonly property bool linkable: videoId !== "" && supporting !== ""
     readonly property bool hasId: /^[A-Za-z0-9_-]{11}$/.test(videoId)
     readonly property bool hasMenu: showAdd || showRemove || canLike || hasId || pickable
@@ -218,7 +217,6 @@ Item {
 
                 EqualizerBars {
                     anchors.centerIn: parent
-                    running: row.playing
                     color: "#FFFFFF"
                 }
             }

@@ -11,9 +11,12 @@ Item {
 
     property string source: ""
     property real radius: 12
-    property int pixels: 96
+    property int pixels: 96 // size the picture is asked for and decoded at
     property string icon: "music"
     property bool cookie: false // a dithered cookie when there is no cover; for one big cover, not for lists
+
+    // The sidecar gives Google's covers at 544 px. The image service resizes, so a list row downloads only what it shows.
+    readonly property string sized: pixels < 544 ? source.replace(/=w544-h544(?=-|$)/, "=w" + pixels + "-h" + pixels) : source
 
     readonly property real r: Math.max(0, Math.min(radius, width / 2, height / 2))
 
@@ -59,7 +62,7 @@ Item {
         Image {
             id: img
             anchors.fill: parent
-            source: root.source
+            source: root.sized
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: root.pixels

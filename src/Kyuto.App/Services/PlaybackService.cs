@@ -382,10 +382,17 @@ internal sealed partial class PlaybackService
         Duration = t.DurationSeconds;
     }
 
-    /// <summary>The queue content or its order changed: bump the revision so the queue panel rebuilds its rows.</summary>
+    /// <summary>
+    /// The queue changed. The revision only goes up when its content or order did, so that moving to another track does
+    /// not rebuild the queue panel: PlayQueue keeps the same arrays when only the position or the repeat mode changes.
+    /// </summary>
     private void RefreshQueue(bool persist = true)
     {
-        QueueRevision++;
+        if (!ReferenceEquals(_queue.Items, _shownItems) || !ReferenceEquals(_queue.Order, _shownOrder))
+        {
+            (_shownItems, _shownOrder) = (_queue.Items, _queue.Order);
+            QueueRevision++;
+        }
 
         if (persist)
             PersistQueue();
@@ -410,6 +417,8 @@ internal sealed partial class PlaybackService
     private readonly DesktopNotifier? _notifier;
 
     private QueueState _queue = PlayQueue.empty;
+    private Track[]? _shownItems; // the arrays of the queue at the last QueueRevision
+    private int[]? _shownOrder;
     private volatile MprisService? _mpris; // set by the task that connects to the session bus
     private bool _mprisPublished;
     private double _restoreSeek;  // where the restored track resumes when it is played

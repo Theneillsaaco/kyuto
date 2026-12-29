@@ -5,7 +5,7 @@ import QtQuick.Shapes
 // Material 3 Expressive slider. Two looks:
 //   expressive: false  a thick flat track with a tall bar handle (volume).
 //   expressive: true   the progress is a wave that moves while `playing` and fades to flat when it is not (the seek bar).
-// The wave path is built once per width and only slid sideways, so playing costs one animated number.
+// The wave path is built once per width and only slid sideways, 30 times per second (Main.qml: motion).
 Slider {
     id: slider
 
@@ -48,15 +48,9 @@ Slider {
     property real waveMix: playing ? 1 : 0 // 1 = wave, 0 = flat line
     Behavior on waveMix { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-    property real shift: 0 // how far the wave has slid, 0 .. wavelength
-
-    NumberAnimation on shift {
-        from: 0
-        to: slider.wavelength
-        duration: 1400
-        loops: Animation.Infinite
-        running: slider.expressive && slider.playing && slider.visible
-    }
+    // How far the wave has slid, 0 .. wavelength: one wavelength every 1.4 s.
+    readonly property real shift: expressive && visible && waveMix > 0 && Window.window
+        ? (Window.window.motion / 1.4 % 1) * wavelength : 0
 
     function buildWave(width, wl, box, a) {
         if (width <= 0) return []

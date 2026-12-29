@@ -9,7 +9,7 @@ internal sealed partial class PlaybackService
     /// <summary>Where listening resumes: the playback position, or the restored one while nothing is loaded.</summary>
     private double ResumeSeconds => IsLoaded ? Position : _restoreSeek;
 
-    /// <summary>Writes the whole queue. Called when it changes, not on every tick.</summary>
+    /// <summary>Writes the queue (its songs only when they changed). Called when it changes, not on every tick.</summary>
     private void PersistQueue() => Session.SaveQueue(_queue, ResumeSeconds, Volume);
 
     /// <summary>Writes only the position and volume (every few seconds, on pause and at exit).</summary>

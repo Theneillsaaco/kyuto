@@ -126,6 +126,17 @@ public sealed partial class PlayerDatabase : IDisposable
                 ("$rep", repeat), ("$shuf", shuffle ? 1 : 0));
     }
 
+    /// <summary>Everything of the saved queue but its songs. False when no queue was saved yet.</summary>
+    public bool SaveQueuePlace(int index, double seconds, int volume, string repeat, bool shuffle)
+    {
+        lock (_gate)
+            return Run("""
+                UPDATE queue_state SET position = $pos, seconds = $sec, volume = $vol, repeat_mode = $rep, shuffle = $shuf
+                WHERE id = 1
+                """,
+                ("$pos", index), ("$sec", seconds), ("$vol", volume), ("$rep", repeat), ("$shuf", shuffle ? 1 : 0)) > 0;
+    }
+
     /// <summary>Cheap update of where the listening is, for when only the position or volume moved.</summary>
     public void SaveProgress(double seconds, int volume)
     {

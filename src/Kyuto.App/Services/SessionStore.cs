@@ -19,7 +19,12 @@ internal sealed record RestoredSession(QueueState Queue, int Volume, double Seco
 /// </summary>
 internal sealed class SessionStore(PlayerDatabase? db)
 {
-    /// <summary>Writes the whole queue. Called when it changes, not on every tick.</summary>
+    private Track[]? _savedItems; // the songs already in the database
+
+    /// <summary>
+    /// Writes the queue. The songs are only written when they changed; moving to another track, or a new repeat or
+    /// shuffle mode, updates the rest of the row.
+    /// </summary>
     public void SaveQueue(QueueState queue, double seconds, int volume)
     {
         if (db is null)
@@ -27,7 +32,14 @@ internal sealed class SessionStore(PlayerDatabase? db)
 
         try
         {
-            db.SaveQueueState(queue.Items, PlayQueue.currentIndex(queue), seconds, volume, PlayQueue.repeatName(queue), queue.Shuffle);
+            var index = PlayQueue.currentIndex(queue);
+            var repeat = PlayQueue.repeatName(queue);
+
+            if (ReferenceEquals(queue.Items, _savedItems) && db.SaveQueuePlace(index, seconds, volume, repeat, queue.Shuffle))
+                return;
+
+            db.SaveQueueState(queue.Items, index, seconds, volume, repeat, queue.Shuffle);
+            _savedItems = queue.Items;
         }
         catch (Exception ex) { Log.Warn("playback", "save queue", ex); }
     }

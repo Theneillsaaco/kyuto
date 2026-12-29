@@ -187,7 +187,7 @@ modules:
       - install -Dm755 kyuto.sh /app/bin/kyuto
       - mkdir -p /app/share/kyuto
       - cp -r sidecar /app/share/kyuto/
-      - python3 -m compileall -o 1 /app/share/kyuto/sidecar
+      - python3 -m compileall --invalidation-mode unchecked-hash /app/share/kyuto/sidecar
       - install -Dm644 flatpak/io.github.Theneillsaaco.Kyuto.desktop /app/share/applications/io.github.Theneillsaaco.Kyuto.desktop
       - install -Dm644 flatpak/io.github.Theneillsaaco.Kyuto.metainfo.xml /app/share/metainfo/io.github.Theneillsaaco.Kyuto.metainfo.xml
       - install -Dm644 flatpak/io.github.Theneillsaaco.Kyuto.svg /app/share/icons/hicolor/scalable/apps/io.github.Theneillsaaco.Kyuto.svg
